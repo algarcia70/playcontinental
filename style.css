@@ -108,3 +108,10 @@ main:has(#shared-room:not([hidden])) :is(#setup,#entry,#board){display:none}
 
 #shared-countdown{display:flex;align-items:center;gap:.8rem;margin:.7rem 0 1rem;background:#15583e;color:white;border-radius:.65rem;padding:.8rem 1rem}
 #join-clock{font-size:1.55rem;white-space:nowrap}
+#scan-dialog{width:min(34rem,94vw);max-height:90dvh;box-sizing:border-box;border:1px solid var(--line);border-radius:1rem;color:#193e2c;padding:1.25rem;overflow:auto}
+#scan-dialog::backdrop{background:#092319a8}
+#scan-dialog :is(canvas,video){display:block;width:100%;max-height:34vh;object-fit:contain;background:#172d22;margin:.75rem 0;border-radius:.5rem}
+#scan-review{margin:.75rem 0;padding:.8rem;background:#edf5ef}
+#scan-cards{box-sizing:border-box;width:100%;padding:.55rem;font:inherit}
+#scan-close{margin-top:.6rem}
+.scan-small{font-size:.87rem;padding:.4rem .55rem}

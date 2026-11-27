@@ -154,6 +154,7 @@ function updatePoints() {
     const raw = input.valueAsNumber;
     const countedPoints = validPoints(raw) ? raw * (doubleWin ? 2 : 1) : null;
     input.hidden = input.disabled = won;
+    input.nextElementSibling.hidden = won;
     win.hidden = !won;
     const mark = won ? doubleWin ? "✓✓" : "✓" : "□";
     winnerCheck.textContent = mark;
@@ -203,6 +204,7 @@ function renderScorecard({ names, rounds }, table, result, onEdit) {
     ? tr(`${leadNames} ${leaders.length === 1 ? "wins" : "tie"} with ${low} points.`,
       `${leadNames} ${leaders.length === 1 ? "gana" : "empatan"} con ${low} puntos.`)
     : tr(`${rounds.length} of 8 hands saved`, `${rounds.length} de 8 manos guardadas`);
+  return totals;
 }
 
 function render(draft) {
@@ -212,7 +214,7 @@ function render(draft) {
   byId("entry").hidden = !match || (match.rounds.length === handNames().length && editing === null);
   if (!match) return;
   const { names, rounds } = match;
-  renderScorecard(match, byId("table"), byId("result"), index => {
+  const totals = renderScorecard(match, byId("table"), byId("result"), index => {
     editing = index;
     render();
     byId("hand").focus();
@@ -268,7 +270,11 @@ function render(draft) {
       byId("score-error").textContent = "";
       updatePoints();
     };
-    score.append(input, win, output);
+    const scan = element("button", tr("Auto Count", "Conteo automático"));
+    scan.className = "secondary scan-small";
+    scan.type = "button";
+    scan.onclick = () => openCardScanner(input, () => input.isConnected && !input.disabled && !byId("entry").hidden);
+    score.append(input, scan, win, output);
     row.append(label, score, total, winnerCheck);
     return row;
   }));

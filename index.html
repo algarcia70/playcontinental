@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Continental Scorecard</title>
-<link rel="stylesheet" href="style.css?v=17">
-<script defer src="app.js?v=11"></script>
+<link rel="stylesheet" href="style.css?v=18">
+<script defer src="scan.js?v=1"></script>
+<script defer src="app.js?v=13"></script>
 <script defer src="shared-config.js"></script>
-<script defer src="shared.js?v=17"></script>
+<script defer src="shared.js?v=18"></script>
 </head>
 <body>
 <main>
@@ -97,6 +98,7 @@
     <button id="shared-win" type="button" class="winner-check" aria-describedby="shared-win-help">□</button>
   </div>
 </div>
+<button type="button" class="secondary" id="shared-scan" data-es="Conteo automático">Auto Count</button>
 <p id="shared-win-help" class="hint" data-es="Si ganaste, toca una vez para victoria simple, dos para victoria doble y tres para quitar la marca.">If you won, tap once for a single win, twice for a double win, or a third time to clear it.</p>
 <input id="shared-kind" type="hidden" value="points">
 <button id="shared-send" data-es="Guardar mis puntos">Save my score</button>
@@ -162,5 +164,23 @@
 <p class="hint" data-es="La partida se guarda en este navegador.">This match is saved in this browser.</p>
 </section>
 </main>
+<dialog id="scan-dialog" aria-labelledby="scan-title">
+<h2 id="scan-title" data-es="Conteo automático">Auto Count</h2>
+<p data-es="Coloca las cartas boca arriba, verticales y separadas sobre una superficie oscura. Fotografía la mano desde arriba, sin reflejos y con todas las esquinas visibles.">Lay your cards face up, upright and spaced apart on a dark surface. Photograph them from above with all corners visible and no glare.</p>
+<div class="actions"><button id="scan-camera" type="button" data-es="Abrir cámara">Open camera</button><button id="scan-photo" type="button" class="secondary" data-es="Elegir foto">Choose photo</button></div>
+<input id="scan-file" type="file" accept="image/*" hidden>
+<video id="scan-video" autoplay muted playsinline hidden></video>
+<button id="scan-capture" type="button" hidden data-es="Tomar foto">Take photo</button>
+<canvas id="scan-image" hidden></canvas>
+<p role="status" id="scan-status"></p>
+<section id="scan-review" hidden>
+<label for="scan-cards" data-es="Revisa las cartas de izquierda a derecha">Review cards from left to right</label>
+<p class="hint" data-es="Corrige las cartas o añade las que falten. AR = as rojo (15), AB = as negro (20).">Correct any card or add missing ones. AR = red ace (15), AB = black ace (20).</p>
+<input type="text" id="scan-cards" autocomplete="off" spellcheck="false">
+<p id="scan-total" aria-live="polite"></p>
+<button type="button" id="scan-apply" data-es="Usar estos puntos">Use these points</button>
+</section>
+<button type="button" class="secondary" id="scan-close" data-es="Cerrar">Close</button>
+</dialog>
 </body>
 </html>

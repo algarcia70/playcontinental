@@ -65,6 +65,7 @@
     const enterPoints = kind.value === "points";
     byId("shared-entry").hidden = !enterPoints;
     score.disabled = !enterPoints;
+    byId("shared-scan").hidden = !enterPoints;
     const double = kind.value === "double";
     win.textContent = enterPoints ? "□" : double ? "✓✓" : "✓";
     win.dataset.win = enterPoints ? "" : kind.value;
@@ -267,6 +268,11 @@
     }
   };
 
+  byId("shared-scan").onclick = () => {
+    const current = session;
+    const hand = presentedHand;
+    openCardScanner(score, () => active && session === current && hand === presentedHand && !form.hidden && !score.disabled);
+  };
   win.onclick = () => {
     kind.value = kind.value === "points" ? "single" : kind.value === "single" ? "double" : "points";
     configureInput();
