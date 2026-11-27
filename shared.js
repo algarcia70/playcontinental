@@ -88,6 +88,7 @@
     const locked = isLocked();
     countdown.hidden = !timedLobby;
     discard.hidden = !locked;
+    rematch.hidden = locked;
     copy.disabled = locked || room.names.length === 3;
     if (!timedLobby) return;
     if (locked) {
@@ -114,7 +115,9 @@
     const hand = room.rounds.length;
     const completed = hand === handNames().length;
     const playing = !completed && !isLocked();
-    rematch.hidden = !completed;
+    rematch.textContent = completed
+      ? tr("Start a new match with the same players", "Nueva partida con los mismos jugadores")
+      : tr("End match and start a new one", "Terminar partida y empezar otra");
     updateJoinTimer();
     const roomReady = room.names.length === 3;
     form.hidden = !playing;
@@ -284,11 +287,13 @@
     }
   };
   rematch.onclick = async () => {
-    if (!active || !room || rematch.disabled || room.rounds.length !== handNames().length) return;
+    if (!active || !room || rematch.disabled || isLocked()) return;
     const current = session;
+    const endEarly = room.rounds.length < handNames().length;
+    if (endEarly && !confirm(tr("End this match for everyone? Scores will be cleared and the same players will start again at the first hand.", "¿Terminar esta partida para todos? Se borrarán los puntos y los mismos jugadores empezarán de nuevo en la primera mano."))) return;
     rematch.disabled = true;
     try {
-      const data = await request("/rematch", { ...current, matchNumber: room.matchNumber ?? 1 });
+      const data = await request("/rematch", { ...current, endEarly, matchNumber: room.matchNumber ?? 1 });
       if (session === current && active) receive(data);
     } catch (error) {
       if (session === current && active) statusNode.textContent = message(error.message);
