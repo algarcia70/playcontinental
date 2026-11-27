@@ -88,5 +88,9 @@ summary{cursor:pointer;color:var(--green);font-weight:700;padding:.35rem 0}
 .shared-score-form{padding:1rem;border:1px solid #c3d9c9;border-radius:.75rem;background:#f2f7f2}
 .shared-score-form h3{margin:0}
 #shared-lobby:empty{display:none}
-#shared-entry{margin-top:.75rem}
+.shared-score-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.45rem .75rem;margin-top:.75rem}
+#shared-entry,#shared-zero{grid-column:1;grid-row:1}
+#shared-zero{align-self:end;margin:0;border-radius:.5rem;background:#efd8a3;color:#3b2a13;padding:.65rem;font-weight:700}
+.shared-winner-control{grid-column:2;grid-row:1;display:grid;justify-items:center;gap:.25rem;font-weight:650}
+#shared-submit .shared-score-row label,#shared-submit .shared-score-row button{margin:0}
 #shared-score{max-width:12rem}

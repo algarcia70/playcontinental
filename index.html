@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Continental Scorecard</title>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=12">
 <script defer src="app.js?v=9"></script>
 <script defer src="shared-config.js"></script>
 <script defer src="shared.js?v=11"></script>
@@ -79,17 +79,19 @@
 <form id="shared-submit" class="shared-score-form" hidden>
 <h3 data-es="Anota tu resultado">Enter your score</h3>
 <p id="shared-lobby" class="hint" role="status"></p>
-<div class="actions">
-  <button id="shared-win" type="button" class="winner-check" aria-describedby="shared-win-help">□</button>
-  <strong id="shared-win-label" data-es="Marca de ganador">Winner mark</strong>
+<div class="shared-score-row">
+  <div id="shared-entry">
+    <label for="shared-score" data-es="Tus puntos antes de duplicar">Your points before doubling</label>
+    <input id="shared-score" type="number" placeholder="0" inputmode="numeric" min="0" max="9999" step="1" required>
+  </div>
+  <p id="shared-zero" class="hint" hidden></p>
+  <div class="shared-winner-control">
+    <span id="shared-win-label" data-es="Ganó">Won</span>
+    <button id="shared-win" type="button" class="winner-check" aria-describedby="shared-win-help">□</button>
+  </div>
 </div>
 <p id="shared-win-help" class="hint" data-es="Si ganaste, toca una vez para victoria simple, dos para victoria doble y tres para quitar la marca.">If you won, tap once for a single win, twice for a double win, or a third time to clear it.</p>
 <input id="shared-kind" type="hidden" value="points">
-<div id="shared-entry">
-<label for="shared-score" data-es="Tus puntos antes de duplicar">Your points before doubling</label>
-<input id="shared-score" type="number" placeholder="0" inputmode="numeric" min="0" max="9999" step="1" required>
-</div>
-<p id="shared-zero" class="hint" hidden></p>
 <button id="shared-send" data-es="Enviar mis puntos">Submit my score</button>
 </form>
 <h3 data-es="Marcador compartido">Shared scorecard</h3>
