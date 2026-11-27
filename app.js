@@ -1,16 +1,20 @@
 "use strict";
 
-const hands = ["2 tríos", "1 escalera y 1 trío", "2 escaleras", "3 tríos", "2 tríos y 1 escalera", "2 escaleras y 1 trío", "3 escaleras", "4 tríos"];
-const handTitles = [
-  "2 – Three of a Kind (Trío)",
-  "1 – Straight (Escalera) + 1 – Three of a Kind (Trío)",
-  "2 – Straights (Escaleras)",
-  "3 – Three of a Kind (Trío)",
-  "2 – Three of a Kind (Trío) + 1 – Straight (Escalera)",
-  "2 – Straights (Escaleras) + 1 – Three of a Kind (Trío)",
-  "3 – Straights (Escaleras)",
-  "4 – Three of a Kind (Trío)"
-];
+const combinations = {
+  en: ["2 – Three of a Kind", "1 – Straight + 1 – Three of a Kind", "2 – Straights", "3 – Three of a Kind",
+    "2 – Three of a Kind + 1 – Straight", "2 – Straights + 1 – Three of a Kind", "3 – Straights", "4 – Three of a Kind"],
+  es: ["2 tríos", "1 escalera y 1 trío", "2 escaleras", "3 tríos", "2 tríos y 1 escalera",
+    "2 escaleras y 1 trío", "3 escaleras", "4 tríos"]
+};
+const languageKey = "continental-language";
+let siteLanguage = "en";
+try {
+  if (localStorage.getItem(languageKey) === "es") siteLanguage = "es";
+} catch {
+  // The page can still switch languages when storage is unavailable.
+}
+const tr = (english, spanish) => siteLanguage === "es" ? spanish : english;
+const handNames = () => combinations[siteLanguage];
 const storageKey = "continental-scorecard-v1";
 const maxPoints = 9999;
 const byId = id => document.getElementById(id);
@@ -34,7 +38,7 @@ try {
     if (names.every(Boolean) && new Set(names.map(normalize)).size === names.length) match.names = names;
   }
 } catch {
-  status("This browser could not load the saved match.");
+  status(tr("This browser could not load the saved match.", "No se pudo abrir la partida guardada en este navegador."));
 }
 
 function persist(next) {
@@ -43,7 +47,7 @@ function persist(next) {
     match = next;
     return true;
   } catch {
-    status("This browser could not save the match. Your entries are still on screen.");
+    status(tr("This browser could not save the match. Your entries are still on screen.", "No se pudo guardar la partida. Los datos que ingresaste siguen en pantalla."));
     return false;
   }
 }
@@ -106,17 +110,17 @@ function parseScores(transcript, names) {
   const spoken = normalize(transcript);
   const hits = [...spoken.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`, "gu"))];
   const first = hits[0];
-  if (!first || spoken.slice(0, first.index).trim()) throw Error("Start with a player’s name. Say each name followed by their points or “ganó”.");
+  if (!first || spoken.slice(0, first.index).trim()) throw Error(tr("Start with a player’s name. Say each name followed by their points or “won”.", "Empieza con el nombre de un jugador. Di cada nombre seguido de sus puntos o de «ganó»."));
   const points = Array(names.length).fill(null);
   let winner = null;
   let doublette = false;
   hits.forEach((hit, index) => {
     const player = roster.indexOf(hit[0]);
-    if (points[player] !== null) throw Error(`${names[player]} was called twice.`);
+    if (points[player] !== null) throw Error(tr(`${names[player]} was called twice.`, `Se dictó dos veces el nombre de ${names[player]}.`));
     const words = spoken.slice(hit.index + hit[0].length, hits[index + 1]?.index)
       .replace(/[\s,]+(?:y|and)[\s,]*$/, "").replace(/^[\s:,.!?;–—]+|[\s:,.!?;–—]+$/g, "");
     if (/^(gano|ganador|won(?: the (?:hand|game))?|one the (?:hand|game))(?: (?:con |with (?:a )?)?(doublette|doblete|doble|double)| (?:a )?double win)?$/.test(words)) {
-      if (winner !== null) throw Error("Call exactly one hand winner.");
+      if (winner !== null) throw Error(tr("Call exactly one hand winner.", "Indica un solo ganador de la mano."));
       winner = player;
       doublette = /(?:doublette|doblete|doble|double(?: win)?)$/.test(words);
       points[player] = 0;
@@ -125,12 +129,12 @@ function parseScores(transcript, names) {
     const number = words.replace(/^(?:got|scored|tuvo) /, "").replace(/ (puntos?|points?)$/, "");
     const spanish = spanishNumber(number);
     const point = validPoints(spanish) ? spanish : englishNumber(number);
-    if (!validPoints(point)) throw Error(`Check the points for ${names[player]}.`);
+    if (!validPoints(point)) throw Error(tr(`Check the points for ${names[player]}.`, `Revisa los puntos de ${names[player]}.`));
     points[player] = point;
   });
   const missing = names.filter((_, index) => points[index] === null);
-  if (missing.length) throw Error(`Missing scores for ${missing.join(", ")}.`);
-  if (winner === null) throw Error("Say who won. For example, “Al ganó”.");
+  if (missing.length) throw Error(tr(`Missing scores for ${missing.join(", ")}.`, `Faltan los puntos de ${missing.join(", ")}.`));
+  if (winner === null) throw Error(tr("Say who won. For example, “Al won”.", "Di quién ganó. Por ejemplo, «Al ganó»."));
   return { points, winner, doublette };
 }
 
@@ -154,27 +158,27 @@ function updatePoints() {
     const mark = won ? doubleWin ? "✓✓" : "✓" : "□";
     winnerCheck.textContent = mark;
     winnerCheck.dataset.win = won ? doubleWin ? "double" : "single" : "";
-    winnerCheck.setAttribute("aria-label", `${match.names[index]}: ${won ? doubleWin ? "Double Win. Clear winner" : "Single Win. Mark double win" : "Mark single win"}`);
-    win.textContent = doubleWin ? "Double Win" : "Single Win";
+    winnerCheck.setAttribute("aria-label", `${match.names[index]}: ${won ? doubleWin ? tr("Double Win. Clear winner", "Victoria doble. Quitar la marca") : tr("Single Win. Mark double win", "Victoria simple. Marcar victoria doble") : tr("Mark single win", "Marcar victoria simple")}`);
+    win.textContent = doubleWin ? tr("Double Win", "Victoria doble") : tr("Single Win", "Victoria simple");
 
-    handScore.textContent = !won && doubleWin && countedPoints !== null ? `${countedPoints} counted` : "";
+    handScore.textContent = !won && doubleWin && countedPoints !== null ? tr(`${countedPoints} counted`, `${countedPoints} computados`) : "";
   });
 }
 
-function render() {
+function render(draft) {
   cancelVoice();
   byId("setup").hidden = Boolean(match);
   byId("board").hidden = !match;
-  byId("entry").hidden = !match || (match.rounds.length === hands.length && editing === null);
+  byId("entry").hidden = !match || (match.rounds.length === handNames().length && editing === null);
   if (!match) return;
   const { names, rounds } = match;
   const totals = names.map((_, player) => rounds.reduce((sum, round) => sum + counted(round, player), 0));
   const table = byId("table");
   table.replaceChildren();
   const header = table.createTHead().insertRow();
-  ["Hand", ...names, "Edit"].forEach(name => header.append(element("th", name)));
+  [tr("Hand", "Mano"), ...names, tr("Edit", "Editar")].forEach(name => header.append(element("th", name)));
   const body = table.createTBody();
-  hands.forEach((hand, index) => {
+  handNames().forEach((hand, index) => {
     const row = body.insertRow();
     const label = element("th", hand);
     label.scope = "row";
@@ -185,9 +189,9 @@ function render() {
       : "");
     const cell = row.insertCell();
     if (round) {
-      const button = element("button", "Edit");
+      const button = element("button", tr("Edit", "Editar"));
       button.className = "secondary";
-      button.setAttribute("aria-label", `Edit hand ${index + 1}`);
+      button.setAttribute("aria-label", tr(`Edit hand ${index + 1}`, `Editar mano ${index + 1}`));
       button.onclick = () => {
         editing = index;
         render();
@@ -197,24 +201,26 @@ function render() {
     }
   });
   const footer = table.createTFoot().insertRow();
-  footer.append(element("th", "Total"));
+  footer.append(element("th", tr("Total", "Total")));
   totals.forEach(total => footer.insertCell().textContent = total);
   footer.insertCell();
   const low = Math.min(...totals);
   const leaders = names.filter((_, index) => totals[index] === low);
-  byId("result").textContent = rounds.length === hands.length
-    ? `${leaders.join(" and ")} ${leaders.length === 1 ? "wins" : "tie"} with ${low} points.`
-    : `${rounds.length} of 8 hands saved`;
+  const leadNames = new Intl.ListFormat(siteLanguage).format(leaders);
+  byId("result").textContent = rounds.length === handNames().length
+    ? tr(`${leadNames} ${leaders.length === 1 ? "wins" : "tie"} with ${low} points.`,
+      `${leadNames} ${leaders.length === 1 ? "gana" : "empatan"} con ${low} puntos.`)
+    : tr(`${rounds.length} of 8 hands saved`, `${rounds.length} de 8 manos guardadas`);
   if (byId("entry").hidden) return;
   const index = editing ?? rounds.length;
-  byId("hand").textContent = handTitles[index];
-  byId("dictation").value = "";
+  byId("hand").textContent = handNames()[index];
+  byId("dictation").value = draft?.transcript ?? "";
   const round = rounds[index];
-  handWinner = round?.winner ?? null;
-  doubleWin = round?.doublette ?? false;
+  handWinner = draft ? draft.winner : round?.winner ?? null;
+  doubleWin = draft ? draft.doubleWin : round?.doublette ?? false;
   byId("score-error").textContent = "";
   byId("cancel").hidden = editing === null;
-  byId("save").textContent = editing === null ? "Save hand" : "Save changes";
+  byId("save").textContent = editing === null ? tr("Save hand", "Guardar mano") : tr("Save changes", "Guardar cambios");
   byId("points").replaceChildren(...names.map((name, player) => {
     const row = element("div");
     row.className = "point";
@@ -227,18 +233,18 @@ function render() {
     input.max = maxPoints;
     input.step = 1;
     input.required = true;
-    input.value = round?.points[player] ?? "";
+    input.value = draft?.points[player] ?? round?.points[player] ?? "";
     const output = element("output");
     output.id = `count-${player}`;
     output.htmlFor = input.id;
     const score = element("div");
     score.className = "point-score";
-    const win = element("span", "Single Win");
+    const win = element("span", tr("Single Win", "Victoria simple"));
     win.className = "win-type";
     win.id = `win-${player}`;
     const total = element("span", totals[player]);
     total.className = "point-total";
-    total.setAttribute("aria-label", `Match total ${totals[player]}`);
+    total.setAttribute("aria-label", tr(`Match total ${totals[player]}`, `Total de la partida: ${totals[player]}`));
     const winnerCheck = element("button");
     winnerCheck.type = "button";
     winnerCheck.className = "winner-check";
@@ -267,7 +273,7 @@ byId("start").onsubmit = event => {
   event.preventDefault();
   const names = byId("names").value.split(/[,\n]+/).map(playerName).filter(Boolean);
   if (names.length < 2 || new Set(names.map(normalize)).size !== names.length) {
-    status("Enter at least two distinct player names.");
+    status(tr("Enter at least two distinct player names.", "Escribe al menos dos nombres de jugadores distintos."));
     return;
   }
   if (persist({ names, rounds: [] })) {
@@ -284,10 +290,10 @@ byId("review").onclick = () => {
     byId("score-error").textContent = "";
     draft.points.forEach((points, player) => { byId(`point-${player}`).value = points; });
     updatePoints();
-    status("Check the counted points, then save the hand.");
+    status(tr("Check the counted points, then save the hand.", "Revisa los puntos y guarda la mano."));
     byId(`winner-${draft.winner}`).focus();
   } catch (error) {
-    status(`${error.message} You can edit the transcript or enter the scores by hand.`);
+    status(tr(`${error.message} You can edit the transcript or enter the scores by hand.`, `${error.message} Puedes editar el texto o escribir los puntos.`));
   }
 };
 byId("scores").oninput = event => {
@@ -297,7 +303,7 @@ byId("scores").onsubmit = event => {
   event.preventDefault();
   const winner = handWinner;
   if (winner === null) {
-    byId("score-error").textContent = "Check the player who won this hand.";
+    byId("score-error").textContent = tr("Check the player who won this hand.", "Marca al jugador que ganó la mano.");
     byId("winner-0").focus();
     return;
   }
@@ -306,14 +312,14 @@ byId("scores").onsubmit = event => {
   rounds[editing ?? rounds.length] = { points, winner, doublette: doubleWin };
   if (persist({ ...match, rounds })) {
     editing = null;
-    status("Hand saved.");
+    status(tr("Hand saved.", "Mano guardada."));
     render();
     if (!byId("entry").hidden) byId("hand").focus();
   }
 };
 byId("cancel").onclick = () => { editing = null; status(""); render(); };
 byId("reset").onclick = () => {
-  if (!confirm("Start a new match? Download this scorecard first if you want to keep it.")) return;
+  if (!confirm(tr("Start a new match? Download this scorecard first if you want to keep it.", "¿Iniciar una partida nueva? Descarga el marcador primero si quieres conservarlo."))) return;
   if (persist(null)) {
     editing = null;
     status("");
@@ -324,13 +330,13 @@ byId("reset").onclick = () => {
 
 function spreadsheet({ names, rounds }) {
   const rows = [
-    ["Hand", "Winner", "Doublette", ...names, ...names.map(name => `Original points – ${name}`)],
-    ...hands.map((hand, index) => {
+    [tr("Hand", "Mano"), tr("Winner", "Ganador"), tr("Doublette", "Doublette"), ...names, ...names.map(name => tr(`Original points – ${name}`, `Puntos originales – ${name}`))],
+    ...handNames().map((hand, index) => {
       const round = rounds[index];
-      return [hand, round ? names[round.winner] : "", round ? round.doublette ? "Yes" : "No" : "",
+      return [hand, round ? names[round.winner] : "", round ? round.doublette ? tr("Yes", "Sí") : tr("No", "No") : "",
         ...names.map((_, player) => round ? counted(round, player) : ""), ...(round?.points ?? names.map(() => ""))];
     }),
-    ["Total", "", "", ...names.map((_, player) => rounds.reduce((sum, round) => sum + counted(round, player), 0))]
+    [tr("Total", "Total"), "", "", ...names.map((_, player) => rounds.reduce((sum, round) => sum + counted(round, player), 0))]
   ];
   return rows.map(row => row.map(value => {
     const text = String(value);
@@ -354,7 +360,7 @@ const micLabel = byId("mic-label");
 const micStatus = byId("mic-status");
 const micLevel = byId("mic-level");
 const dictation = byId("dictation");
-const keyboardFallback = "You can use the microphone on your keyboard or type the scores.";
+const keyboardFallback = () => tr("You can use the microphone on your keyboard or type the scores.", "Puedes usar el micrófono del teclado o escribir los puntos.");
 let voiceSession = null;
 
 function finishVoice(session, message) {
@@ -363,7 +369,7 @@ function finishVoice(session, message) {
   clearTimeout(session.timeout);
   micLevel.value = 0;
   mic.removeAttribute("data-listening");
-  micLabel.textContent = "Site microphone";
+  micLabel.textContent = tr("Site microphone", "Micrófono del sitio");
   micStatus.textContent = message;
   dictation.readOnly = false;
   byId("review").disabled = byId("save").disabled = false;
@@ -372,13 +378,13 @@ function finishVoice(session, message) {
 function cancelVoice() {
   const session = voiceSession;
   if (!session) return;
-  finishVoice(session, "Tap the site microphone to start.");
+  finishVoice(session, tr("Tap the site microphone to start.", "Toca el micrófono del sitio para comenzar."));
   session.recognition.abort();
 }
 
 mic.onclick = () => {
   if (!SpeechRecognition) {
-    micStatus.textContent = "Direct dictation is unavailable. " + keyboardFallback;
+    micStatus.textContent = tr("Direct dictation is unavailable. ", "El dictado directo no está disponible. ") + keyboardFallback();
     dictation.focus();
     return;
   }
@@ -386,7 +392,7 @@ mic.onclick = () => {
     if (voiceSession.stopping) return;
     const session = voiceSession;
     session.stopping = true;
-    micStatus.textContent = "Finishing dictation…";
+    micStatus.textContent = tr("Finishing dictation…", "Terminando el dictado…");
     try { session.recognition.stop(); } catch { cancelVoice(); }
     return;
   }
@@ -403,8 +409,8 @@ mic.onclick = () => {
   dictation.readOnly = true;
   byId("review").disabled = byId("save").disabled = true;
   mic.setAttribute("data-listening", "");
-  micLabel.textContent = "Stop listening";
-  micStatus.textContent = "Starting microphone…";
+  micLabel.textContent = tr("Stop listening", "Dejar de escuchar");
+  micStatus.textContent = tr("Starting microphone…", "Activando el micrófono…");
   function showActivity(value) {
     if (voiceSession === session && !session.stopping) micLevel.value = value;
   }
@@ -415,7 +421,7 @@ mic.onclick = () => {
   recognition.onsoundend = () => showActivity(18);
   recognition.onaudioend = () => showActivity(0);
   recognition.onstart = () => {
-    if (voiceSession === session) micStatus.textContent = "Listening… Say each name and score.";
+    if (voiceSession === session) micStatus.textContent = tr("Listening… Say each name and score.", "Escuchando… Di cada nombre y sus puntos.");
   };
   recognition.onresult = event => {
     if (voiceSession !== session) return;
@@ -426,15 +432,15 @@ mic.onclick = () => {
   recognition.onerror = event => {
     if (event.error === "no-speech") return;
     const message = event.error === "not-allowed" || event.error === "service-not-allowed"
-      ? "Microphone access is unavailable."
-      : "Dictation was interrupted.";
-    finishVoice(session, message + " " + keyboardFallback);
+      ? tr("Microphone access is unavailable.", "No se pudo acceder al micrófono.")
+      : tr("Dictation was interrupted.", "Se interrumpió el dictado.");
+    finishVoice(session, message + " " + keyboardFallback());
   };
   recognition.onend = () => {
     if (voiceSession !== session) return;
     if (!session.heard && !session.stopping && !session.retried) {
       session.retried = true;
-      micStatus.textContent = "Reconnecting microphone…";
+      micStatus.textContent = tr("Reconnecting microphone…", "Reconectando el micrófono…");
       try {
         recognition.start();
         return;
@@ -443,17 +449,17 @@ mic.onclick = () => {
       }
     }
     finishVoice(session, session.heard
-      ? "Transcript ready. Review the spoken scores."
-      : "No speech detected. Tap to try again. " + keyboardFallback);
+      ? tr("Transcript ready. Review the spoken scores.", "El texto está listo. Revisa los puntos dictados.")
+      : tr("No speech detected. Tap to try again. ", "No se detectó voz. Toca para volver a intentar. ") + keyboardFallback());
   };
   try {
     recognition.start();
     session.timeout = setTimeout(() => {
-      finishVoice(session, session.heard ? "Transcript ready. Review the spoken scores." : "Dictation timed out. " + keyboardFallback);
+      finishVoice(session, session.heard ? tr("Transcript ready. Review the spoken scores.", "El texto está listo. Revisa los puntos dictados.") : tr("Dictation timed out. ", "Se acabó el tiempo de dictado. ") + keyboardFallback());
       recognition.abort();
     }, 45000);
   } catch {
-    finishVoice(session, "Could not start dictation. " + keyboardFallback);
+    finishVoice(session, tr("Could not start dictation. ", "No se pudo iniciar el dictado. ") + keyboardFallback());
   }
 };
 byId("voice-language").onchange = () => {
@@ -466,11 +472,57 @@ byId("keyboard-mic").onclick = () => {
   cancelVoice();
   dictation.focus();
 };
-if (!SpeechRecognition) micStatus.textContent = "Use keyboard dictation on this browser.";
 window.addEventListener("pagehide", cancelVoice);
 byId("voice-entry").ontoggle = () => {
   if (!byId("voice-entry").open) cancelVoice();
 };
-byId("hand-list").replaceChildren(...hands.map(hand => element("li", hand)));
 
-render();
+const localizedText = Array.from(document.querySelectorAll("[data-es]"), node => ({
+  node, english: node.innerHTML
+}));
+const localizedAttributes = ["aria-label", "placeholder"].flatMap(attribute => {
+  const key = attribute === "aria-label" ? "data-es-label" : "data-es-placeholder";
+  return Array.from(document.querySelectorAll(`[${key}]`), node => ({
+    node, attribute, english: node.getAttribute(attribute), spanish: node.getAttribute(key)
+  }));
+});
+
+function applyLanguage(draft, followSiteLanguage) {
+  document.documentElement.lang = siteLanguage;
+  document.title = tr("Continental Scorecard", "Marcador de Continental");
+  byId("site-en").setAttribute("aria-pressed", String(siteLanguage === "en"));
+  byId("site-es").setAttribute("aria-pressed", String(siteLanguage === "es"));
+  localizedText.forEach(({ node, english }) => {
+    if (siteLanguage === "es") node.textContent = node.dataset.es;
+    else node.innerHTML = english;
+  });
+  localizedAttributes.forEach(({ node, attribute, english, spanish }) =>
+    node.setAttribute(attribute, tr(english, spanish)));
+  byId("hand-list").replaceChildren(...handNames().map(hand => element("li", hand)));
+  if (followSiteLanguage) byId("voice-language").value = tr("en-US", "es-US");
+  byId("voice-language").onchange();
+  micStatus.textContent = SpeechRecognition
+    ? tr("Tap the site microphone to start.", "Toca el micrófono del sitio para comenzar.")
+    : tr("Use keyboard dictation on this browser.", "Usa el dictado del teclado en este navegador.");
+  render(draft);
+}
+
+function switchLanguage(language) {
+  if (language === siteLanguage) return;
+  cancelVoice();
+  const draft = match && !byId("entry").hidden ? {
+    transcript: dictation.value,
+    winner: handWinner,
+    doubleWin,
+    points: match.names.map((_, index) => byId(`point-${index}`).value)
+  } : null;
+  const followSiteLanguage = byId("voice-language").value === tr("en-US", "es-US");
+  siteLanguage = language;
+  try { localStorage.setItem(languageKey, language); } catch {}
+  status("");
+  applyLanguage(draft, followSiteLanguage);
+}
+
+byId("site-en").onclick = () => switchLanguage("en");
+byId("site-es").onclick = () => switchLanguage("es");
+applyLanguage(null, true);
