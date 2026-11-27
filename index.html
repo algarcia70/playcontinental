@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Continental Scorecard</title>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <script defer src="app.js?v=9"></script>
 <script defer src="shared-config.js"></script>
-<script defer src="shared.js?v=9"></script>
+<script defer src="shared.js?v=10"></script>
 </head>
 <body>
 <main>
@@ -76,7 +76,9 @@
 <div class="actions"><button id="shared-copy" type="button" class="secondary" data-es="Copiar invitación">Copy invite link</button><button id="shared-leave" type="button" class="secondary" data-es="Volver al marcador individual">Back to single-device scoring</button></div>
 <ul id="shared-players"></ul>
 <h3 id="shared-hand" class="hand-banner" hidden></h3>
-<form id="shared-submit" hidden>
+<form id="shared-submit" class="shared-score-form" hidden>
+<h3 data-es="Anota tu resultado">Enter your score</h3>
+<p id="shared-lobby" class="hint" role="status"></p>
 <label for="shared-kind" data-es="Tu resultado">Your result</label>
 <select id="shared-kind">
 <option value="points" data-es="Tengo puntos">I have points</option>
@@ -85,8 +87,9 @@
 </select>
 <div id="shared-entry">
 <label for="shared-score" data-es="Tus puntos antes de duplicar">Your points before doubling</label>
-<input id="shared-score" type="number" inputmode="numeric" min="0" max="9999" step="1" required>
+<input id="shared-score" type="number" placeholder="0" inputmode="numeric" min="0" max="9999" step="1" required>
 </div>
+<p id="shared-zero" class="hint" hidden data-es="Quien gana la mano anota 0 puntos.">The hand winner scores 0 points.</p>
 <button id="shared-send" data-es="Enviar mis puntos">Submit my score</button>
 </form>
 <h3 data-es="Marcador compartido">Shared scorecard</h3>

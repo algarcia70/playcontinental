@@ -85,3 +85,8 @@ summary{cursor:pointer;color:var(--green);font-weight:700;padding:.35rem 0}
 .shared-room-code output{font:700 1.15rem ui-monospace,monospace;letter-spacing:.15em;margin-left:.35rem}
 #shared-players{padding-left:1.3rem}
 #shared-status:empty{display:none}
+.shared-score-form{padding:1rem;border:1px solid #c3d9c9;border-radius:.75rem;background:#f2f7f2}
+.shared-score-form h3{margin:0}
+#shared-lobby:empty{display:none}
+#shared-entry{margin-top:.75rem}
+#shared-score{max-width:12rem}

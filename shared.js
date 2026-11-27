@@ -10,6 +10,8 @@
   const kind = byId("shared-kind");
   const score = byId("shared-score");
   const statusNode = byId("shared-status");
+  const submitButton = byId("shared-send");
+  const lobby = byId("shared-lobby");
   let session;
   let room;
   let presentedHand = -1;
@@ -52,6 +54,7 @@
     const enterPoints = kind.value === "points";
     byId("shared-entry").hidden = !enterPoints;
     score.disabled = !enterPoints;
+    byId("shared-zero").hidden = enterPoints;
   }
 
   function showRoom() {
@@ -66,7 +69,8 @@
       return element("li", name + you + progress);
     }));
     const hand = room.rounds.length;
-    const playing = room.names.length === 3 && hand < handNames().length;
+    const playing = hand < handNames().length;
+    const roomReady = room.names.length === 3;
     byId("shared-hand").hidden = form.hidden = !playing;
     if (playing) {
       byId("shared-hand").textContent = handNames()[hand];
@@ -76,13 +80,16 @@
         score.value = room.mine?.kind === "points" ? room.mine.points : "";
       }
       configureInput();
-      byId("shared-send").textContent = room.mine
+      lobby.textContent = roomReady ? "" : tr(
+        `${room.names.length} of 3 players joined. You can enter your score now and submit when all three have joined.`,
+        `Se unieron ${room.names.length} de 3 jugadores. Puedes escribir tus puntos ahora y enviarlos cuando los tres se hayan unido.`
+      );
+      submitButton.disabled = submitting || !roomReady;
+      submitButton.textContent = room.mine
         ? tr("Update my score", "Actualizar mis puntos") : tr("Submit my score", "Enviar mis puntos");
     }
     renderScorecard(room, byId("shared-table"), byId("shared-result"));
-    if (room.names.length < 3) {
-      statusNode.textContent = tr(`${room.names.length} of 3 players joined.`, `Se unieron ${room.names.length} de 3 jugadores.`);
-    } else if (room.dispute) {
+    if (room.dispute) {
       statusNode.textContent = tr("Exactly one player must claim the win. Correct your submission to continue.",
         "Solo un jugador debe marcar que ganó. Corrige tu resultado para continuar.");
     } else if (room.mine) {
@@ -164,9 +171,9 @@
 
   form.onsubmit = async event => {
     event.preventDefault();
+    if (submitting || !active || room?.names.length !== 3) return;
     const current = session;
     const hand = room.rounds.length;
-    const submitButton = byId("shared-send");
     submitting = submitButton.disabled = true;
     try {
       const data = await request("/submit", { ...current, hand, kind: kind.value, points: kind.value === "points" ? score.valueAsNumber : 0 });
@@ -174,7 +181,8 @@
     } catch (error) {
       if (session === current && active) statusNode.textContent = message(error.message);
     } finally {
-      submitting = submitButton.disabled = false;
+      submitting = false;
+      submitButton.disabled = !active || room?.names.length !== 3;
     }
   };
 
