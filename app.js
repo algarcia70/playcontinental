@@ -165,18 +165,13 @@ function updatePoints() {
   });
 }
 
-function render(draft) {
-  cancelVoice();
-  byId("setup").hidden = Boolean(match);
-  byId("board").hidden = !match;
-  byId("entry").hidden = !match || (match.rounds.length === handNames().length && editing === null);
-  if (!match) return;
-  const { names, rounds } = match;
+function renderScorecard({ names, rounds }, table, result, onEdit) {
   const totals = names.map((_, player) => rounds.reduce((sum, round) => sum + counted(round, player), 0));
-  const table = byId("table");
   table.replaceChildren();
   const header = table.createTHead().insertRow();
-  [tr("Hand", "Mano"), ...names, tr("Edit", "Editar")].forEach(name => header.append(element("th", name)));
+  const columns = [tr("Hand", "Mano"), ...names];
+  if (onEdit) columns.push(tr("Edit", "Editar"));
+  columns.forEach(name => header.append(element("th", name)));
   const body = table.createTBody();
   handNames().forEach((hand, index) => {
     const row = body.insertRow();
@@ -187,30 +182,41 @@ function render(draft) {
     names.forEach((_, player) => row.insertCell().textContent = round
       ? round.winner === player ? round.doublette ? "XX" : "—" : counted(round, player)
       : "");
+    if (!onEdit) return;
     const cell = row.insertCell();
     if (round) {
       const button = element("button", tr("Edit", "Editar"));
       button.className = "secondary";
       button.setAttribute("aria-label", tr(`Edit hand ${index + 1}`, `Editar mano ${index + 1}`));
-      button.onclick = () => {
-        editing = index;
-        render();
-        byId("hand").focus();
-      };
+      button.onclick = () => onEdit(index);
       cell.append(button);
     }
   });
   const footer = table.createTFoot().insertRow();
   footer.append(element("th", tr("Total", "Total")));
   totals.forEach(total => footer.insertCell().textContent = total);
-  footer.insertCell();
+  if (onEdit) footer.insertCell();
   const low = Math.min(...totals);
   const leaders = names.filter((_, index) => totals[index] === low);
   const leadNames = new Intl.ListFormat(siteLanguage).format(leaders);
-  byId("result").textContent = rounds.length === handNames().length
+  result.textContent = rounds.length === handNames().length
     ? tr(`${leadNames} ${leaders.length === 1 ? "wins" : "tie"} with ${low} points.`,
       `${leadNames} ${leaders.length === 1 ? "gana" : "empatan"} con ${low} puntos.`)
     : tr(`${rounds.length} of 8 hands saved`, `${rounds.length} de 8 manos guardadas`);
+}
+
+function render(draft) {
+  cancelVoice();
+  byId("setup").hidden = Boolean(match);
+  byId("board").hidden = !match;
+  byId("entry").hidden = !match || (match.rounds.length === handNames().length && editing === null);
+  if (!match) return;
+  const { names, rounds } = match;
+  renderScorecard(match, byId("table"), byId("result"), index => {
+    editing = index;
+    render();
+    byId("hand").focus();
+  });
   if (byId("entry").hidden) return;
   const index = editing ?? rounds.length;
   byId("hand").textContent = handNames()[index];
@@ -505,6 +511,7 @@ function applyLanguage(draft, followSiteLanguage) {
     ? tr("Tap the site microphone to start.", "Toca el micrófono del sitio para comenzar.")
     : tr("Use keyboard dictation on this browser.", "Usa el dictado del teclado en este navegador.");
   render(draft);
+  window.dispatchEvent(new Event("continental-language"));
 }
 
 function switchLanguage(language) {

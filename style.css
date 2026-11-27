@@ -79,3 +79,9 @@ summary{cursor:pointer;color:var(--green);font-weight:700;padding:.35rem 0}
 .language-switch{display:flex;justify-content:flex-end;gap:.35rem;padding:.5rem .15rem}
 .language-switch button{background:transparent;color:#15583e;border:1px solid #b4cbb9;padding:.35rem .7rem}
 .language-switch button[aria-pressed=true]{background:#15583e;color:#fff;border-color:#15583e}
+#shared input:not([type=number]){display:block;width:100%;border:1px solid #718778;border-radius:.5rem;padding:.6rem;font:inherit}
+#shared form label{display:block;margin-top:.65rem}
+#shared form button{margin-top:.7rem}
+.shared-room-code output{font:700 1.15rem ui-monospace,monospace;letter-spacing:.15em;margin-left:.35rem}
+#shared-players{padding-left:1.3rem}
+#shared-status:empty{display:none}
