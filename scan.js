@@ -505,11 +505,44 @@ const ContinentalScanner = (() => {
     return candidates;
   }
 
+  // Restore local ink contrast in a second view of soft camera frames.
+  // The original pixels are kept for the photo preview and the other passes.
+  function sharpenIndices(image) {
+    const { data, width, height } = image;
+    const radius = 2,
+      stride = width + 1,
+      sums = new Float64Array(stride * (height + 1));
+    for (let channel = 0; channel < 3; channel++) {
+      for (let y = 0; y < height; y++) {
+        let row = 0;
+        for (let x = 0; x < width; x++) {
+          row += data[(y * width + x) * 4 + channel];
+          sums[(y + 1) * stride + x + 1] = sums[y * stride + x + 1] + row;
+        }
+      }
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          const l = Math.max(0, x - radius),
+            r = Math.min(width, x + radius + 1);
+          const t = Math.max(0, y - radius),
+            b = Math.min(height, y + radius + 1);
+          const mean =
+            (sums[b * stride + r] -
+              sums[t * stride + r] -
+              sums[b * stride + l] +
+              sums[t * stride + l]) /
+            ((r - l) * (b - t));
+          const i = (y * width + x) * 4 + channel;
+          data[i] += 1.5 * (data[i] - mean);
+        }
+    }
+  }
+
   function recognizeFan(photo) {
     const candidates = [];
     // Deskew in both directions so tilted, overlapping corner indices can be
     // segmented while upright. Map every hypothesis back into photo space.
-    for (const rotation of [0, 0.5, -0.5]) {
+    for (const [pass, rotation] of [0, 0.5, -0.5, 0].entries()) {
       const scale = Math.min(
         rotation === 0 ? 1 : 1.4,
         840 / Math.max(photo.width, photo.height),
@@ -535,8 +568,10 @@ const ContinentalScanner = (() => {
           y: dy * cos - dx * sin + photo.height / 2,
         };
       };
+      const pixels = ctx.getImageData(0, 0, frame.width, frame.height);
+      if (pass === 3) sharpenIndices(pixels);
       for (const candidate of fanCandidates(
-        ctx.getImageData(0, 0, frame.width, frame.height).data,
+        pixels.data,
         frame.width,
         frame.height,
       )) {
@@ -562,10 +597,45 @@ const ContinentalScanner = (() => {
           right: Math.max(...corners.map((v) => v.x)),
           top: Math.min(...corners.map((v) => v.y)),
           bottom: Math.max(...corners.map((v) => v.y)),
-          pass: rotation,
+          pass,
         });
       }
     }
+    const ordinary = candidates.filter((c) => c.pass !== 3);
+    const original = bestFanPath(ordinary);
+    const enhanced = bestFanPath(candidates);
+    if (!original.length) return enhanced;
+    // Sharpening can split the ink of a 7 into two blobs. Keep an existing
+    // rank at its position and use the enhanced view to recover missing ones.
+    const merged = enhanced.map((c) => ({ ...c }));
+    const matched = new Set();
+    for (const card of original) {
+      if (card.rank === "?") continue;
+      let closest = null,
+        distance = Infinity;
+      for (const c of merged) {
+        const gap = Math.hypot(card.cx - c.cx, card.cy - c.cy);
+        if (!matched.has(c) && gap < card.height * 0.62 && gap < distance) {
+          closest = c;
+          distance = gap;
+        }
+      }
+      if (!closest) return original;
+      closest.rank = card.rank;
+      matched.add(closest);
+    }
+    while (merged.length && merged[0].pass === 3 && merged[0].rank === "?")
+      merged.shift();
+    while (
+      merged.length &&
+      merged.at(-1).pass === 3 &&
+      merged.at(-1).rank === "?"
+    )
+      merged.pop();
+    return merged.length >= original.length ? merged : original;
+  }
+  function bestFanPath(observations) {
+    const candidates = observations.map((c) => ({ ...c }));
     // When both digits were independently segmented, a second pass can see
     // just the leaning stem of the 1 and call it a 7. Keep the complete index.
     const tens = candidates.filter((c) => c.paired && c.rank === "10");
@@ -588,7 +658,7 @@ const ContinentalScanner = (() => {
           )
           .map((q) => q.pass),
       );
-      c.error += 0.11 * (3 - agrees.size);
+      c.error += 0.11 * (3 - Math.min(3, agrees.size));
     }
     // Choose a left-to-right arc of similarly sized indices. This excludes
     // printed artwork, inverted bottom corners, and lettering in the room.
