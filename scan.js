@@ -1,6 +1,6 @@
 "use strict";
 
-// Locate separate light card faces, then read the rank in each upper-left corner.
+// Read the exposed indices of a fan or the corners of individually laid-out cards.
 const ContinentalScanner = (() => {
   const ranks = [
     "2",
@@ -305,6 +305,238 @@ const ContinentalScanner = (() => {
       }
     return red > total * 0.45 ? "AR" : "AB";
   }
+  // A fanned card exposes a rank and the small, same-color suit below it.
+  // Use local paper-to-ink contrast instead of segmenting the background.
+  function fanBlobs(data, w, h) {
+    const mask = new Uint8Array(w * h),
+      stride = w + 1,
+      sums = new Float64Array(stride * (h + 1));
+    for (let y = 0; y < h; y++) {
+      let row = 0;
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        row += data[4 * i + 1];
+        sums[(y + 1) * stride + x + 1] = row + sums[y * stride + x + 1];
+      }
+    }
+    const radius = Math.max(8, Math.round(Math.min(w, h) * 0.035));
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const a = Math.max(0, x - radius),
+          b = Math.min(w, x + radius + 1);
+        const c = Math.max(0, y - radius),
+          d = Math.min(h, y + radius + 1);
+        const mean =
+          (sums[d * stride + b] -
+            sums[c * stride + b] -
+            sums[d * stride + a] +
+            sums[c * stride + a]) /
+          ((b - a) * (d - c));
+        const i = y * w + x;
+        mask[i] = data[4 * i + 1] < mean * 0.67 && data[4 * i + 1] < 145;
+      }
+    const blobs = [],
+      queue = new Int32Array(mask.length);
+    for (let i = 0; i < mask.length; i++) {
+      if (!mask[i]) continue;
+      let left = w,
+        top = h,
+        right = 0,
+        bottom = 0,
+        count = 1,
+        red = 0;
+      queue[0] = i;
+      mask[i] = 0;
+      for (let n = 0; n < count; n++) {
+        const pos = queue[n],
+          x = pos % w,
+          y = Math.floor(pos / w);
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+        if (data[pos * 4] > data[pos * 4 + 1] * 1.35 + 12) red++;
+        for (let ny = Math.max(y - 1, 0); ny <= Math.min(h - 1, y + 1); ny++)
+          for (
+            let nx = Math.max(x - 1, 0);
+            nx <= Math.min(w - 1, x + 1);
+            nx++
+          ) {
+            const next = ny * w + nx;
+            if (mask[next]) {
+              mask[next] = 0;
+              queue[count++] = next;
+            }
+          }
+      }
+      const height = bottom - top + 1,
+        width = right - left + 1;
+      if (
+        height < 5 ||
+        height > Math.min(w, h) * 0.25 ||
+        width > height * 1.9 ||
+        count < 8 ||
+        width < 2
+      )
+        continue;
+      blobs.push({
+        left,
+        right,
+        top,
+        bottom,
+        height,
+        width,
+        cx: (left + right) / 2,
+        cy: (top + bottom) / 2,
+        red: red > count * 0.55,
+        density: count / (height * width),
+        pixels: queue.slice(0, count),
+      });
+    }
+    return blobs;
+  }
+  function matchFanRank(parts, suit, w) {
+    const left = Math.min(...parts.map((p) => p.left)),
+      right = Math.max(...parts.map((p) => p.right));
+    const top = Math.min(...parts.map((p) => p.top)),
+      bottom = Math.max(...parts.map((p) => p.bottom));
+    const cx = (left + right) / 2,
+      cy = (top + bottom) / 2,
+      angle = Math.atan2(suit.cx - cx, suit.cy - cy);
+    const glyph = canvas(right - left + 1, bottom - top + 1),
+      g = glyph.getContext("2d");
+    for (const part of parts)
+      for (const pos of part.pixels)
+        g.fillRect((pos % w) - left, Math.floor(pos / w) - top, 1, 1);
+    const scaled = canvas(80, 80),
+      s = scaled.getContext("2d");
+    const scale = 47 / Math.max(glyph.height, glyph.width);
+    let best = Infinity,
+      rank = "?";
+    for (const offset of [0, -0.18, 0.18]) {
+      s.setTransform(1, 0, 0, 1, 0, 0);
+      s.clearRect(0, 0, 80, 80);
+      s.translate(40, 40);
+      s.rotate(angle + offset);
+      s.scale(scale, scale);
+      s.drawImage(glyph, -glyph.width / 2, -glyph.height / 2);
+      const shape = descriptor(
+        s.getImageData(0, 0, 80, 80).data,
+        80,
+        80,
+        (d, i) => d[i + 3] > 114,
+      );
+      if (!shape) continue;
+
+      for (const ref of referenceGlyphs()) {
+        if (parts.length === 2 && ref.rank !== "10") continue;
+        let difference = 0;
+        for (let i = 3; i < shape.pixels.length; i += 4)
+          difference += Math.abs(shape.pixels[i] - ref.pixels[i]);
+        const error =
+          difference / (255 * 24 * 32) +
+          0.035 * Math.abs(Math.log(shape.aspect / ref.aspect));
+        if (error < best) {
+          best = error;
+          rank = ref.rank;
+        }
+      }
+    }
+    if (parts.length === 2 && best < 0.46) {
+      rank = "10";
+      best = Math.min(best, 0.16);
+    }
+    if (rank === "A") rank = suit.red ? "AR" : "AB";
+    return {
+      left,
+      right,
+      top,
+      bottom,
+      cx,
+      cy,
+      rank: best > 0.32 ? "?" : rank,
+      error: best,
+      angle,
+      height: bottom - top + 1,
+    };
+  }
+  function recognizeFan(data, w, h) {
+    const blobs = fanBlobs(data, w, h);
+    const candidates = [];
+    for (const suit of blobs) {
+      if (
+        suit.density < 0.39 ||
+        suit.width / suit.height < 0.48 ||
+        suit.width / suit.height > 1.45
+      )
+        continue;
+      const nearby = blobs.filter(
+        (p) =>
+          p !== suit &&
+          p.red === suit.red &&
+          p.height >= suit.height * 1.1 &&
+          p.height <= suit.height * 2.2 &&
+          p.width <= p.height * 1.15 &&
+          Math.abs(p.cx - suit.cx) < p.height * 1.1 &&
+          suit.cy - p.cy > p.height * 0.65 &&
+          suit.cy - p.cy < p.height * 1.85,
+      );
+      for (const p of nearby) {
+        // A ten can have two detached, similarly tall digits.
+        const neighbor = nearby.find(
+          (q) =>
+            q !== p &&
+            q.cx < p.cx &&
+            q.width < q.height * 0.78 &&
+            Math.abs(q.cy - p.cy) < p.height * 0.45 &&
+            Math.abs(q.height - p.height) < p.height * 0.45 &&
+            p.cx - q.cx < p.height * 0.85,
+        );
+        const read = matchFanRank(neighbor ? [neighbor, p] : [p], suit, w);
+        if (!read || read.error > 0.395 || Math.abs(read.angle) > 1.0) continue;
+        candidates.push({ ...read, suit });
+      }
+    }
+    // Choose a left-to-right arc of similarly sized indices. This excludes
+    // printed artwork, inverted bottom corners, and lettering in the room.
+    candidates.sort((a, b) => a.cx - b.cx);
+    const paths = candidates.map((c) => ({ score: 1 - c.error, path: [c] }));
+    for (let i = 0; i < candidates.length; i++) {
+      const c = candidates[i];
+      for (let j = 0; j < i; j++) {
+        const prev = candidates[j],
+          size = (prev.height + c.height) / 2,
+          dx = c.cx - prev.cx,
+          dy = c.cy - prev.cy;
+        if (
+          prev.suit === c.suit ||
+          dx < size * 0.82 ||
+          dx > size * 5.5 ||
+          Math.abs(dy) > size * 2.1 ||
+          c.height / prev.height < 0.63 ||
+          c.height / prev.height > 1.6 ||
+          Math.abs(prev.angle - c.angle) > 0.85
+        )
+          continue;
+        const slope = dy / dx,
+          expected = -Math.tan((prev.angle + c.angle) / 2);
+        if (Math.abs(slope - expected) > 1.05) continue;
+        const last = paths[j].path.at(-2);
+        if (
+          last &&
+          Math.abs(slope - (prev.cy - last.cy) / (prev.cx - last.cx)) > 0.9
+        )
+          continue;
+        const score =
+          paths[j].score + 1 - c.error - 0.13 * Math.abs(slope - expected);
+        if (score > paths[i].score)
+          paths[i] = { score, path: [...paths[j].path, c] };
+      }
+    }
+    paths.sort((a, b) => b.score - a.score);
+    return paths[0]?.path ?? [];
+  }
+
   function recognize(photo) {
     const w = photo.width,
       h = photo.height,
@@ -363,6 +595,28 @@ const ContinentalScanner = (() => {
       f.drawImage(photo, -box.cx, -box.cy);
       cards.push({ ...box, rank: readCorner(face) });
     }
+    // Bound the work on full-resolution camera frames.
+    const scale = Math.min(1, 960 / Math.max(w, h));
+    let fan;
+    if (scale === 1) fan = recognizeFan(data, w, h);
+    else {
+      const thumb = canvas(Math.round(w * scale), Math.round(h * scale)),
+        t = thumb.getContext("2d");
+      t.drawImage(photo, 0, 0, thumb.width, thumb.height);
+      fan = recognizeFan(
+        t.getImageData(0, 0, thumb.width, thumb.height).data,
+        thumb.width,
+        thumb.height,
+      );
+      for (const card of fan)
+        for (const key of ["left", "right", "top", "bottom", "cx", "cy"])
+          card[key] /= scale;
+    }
+    if (
+      fan.length >= 2 &&
+      fan.length > cards.filter((c) => c.rank !== "?").length
+    )
+      return fan;
     cards.sort((a, b) => a.cy - b.cy);
     const rows = [];
     for (const card of cards) {
@@ -451,7 +705,7 @@ function openCardScanner(input, stillCurrent) {
         card.bottom - card.top,
       );
       ctx.fillStyle = "#073d2f";
-      ctx.fillText(String(i + 1), card.left + 4, card.bottom - 4);
+      ctx.fillText(String(i + 1), card.left, Math.max(14, card.top - 3));
     });
     cards.value = found.map((card) => card.rank).join(" ");
     status.textContent = found.length
@@ -460,8 +714,8 @@ function openCardScanner(input, stillCurrent) {
           "Compara las cartas marcadas con tu mano.",
         )
       : tr(
-          "No cards detected. Separate the cards on a dark surface and retake the photo, or enter their ranks below.",
-          "No se detectaron cartas. Sepáralas sobre un fondo oscuro y toma otra foto, o escribe los valores abajo.",
+          "No cards detected. Show the rank and small suit on every card, move closer and retake the photo, or enter the ranks below.",
+          "No se detectaron cartas. Muestra el valor y el palo de cada esquina, acércate y toma otra foto, o escribe los valores abajo.",
         );
     review.hidden = false;
     calculate();
