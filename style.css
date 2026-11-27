@@ -105,3 +105,6 @@ summary{cursor:pointer;color:var(--green);font-weight:700;padding:.35rem 0}
 .match-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.65rem}
 main:has(#shared-room:not([hidden])) :is(#setup,#entry,#board){display:none}
 .match-actions #shared-rematch{margin:0}
+
+#shared-countdown{display:flex;align-items:center;gap:.8rem;margin:.7rem 0 1rem;background:#15583e;color:white;border-radius:.65rem;padding:.8rem 1rem}
+#join-clock{font-size:1.55rem;white-space:nowrap}

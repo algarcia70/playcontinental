@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Continental Scorecard</title>
-<link rel="stylesheet" href="style.css?v=16">
-<script defer src="app.js?v=10"></script>
+<link rel="stylesheet" href="style.css?v=17">
+<script defer src="app.js?v=11"></script>
 <script defer src="shared-config.js"></script>
-<script defer src="shared.js?v=16"></script>
+<script defer src="shared.js?v=17"></script>
 </head>
 <body>
 <main>
@@ -34,7 +34,7 @@
 <p data-es="Los ases A♥ y A♦ son comodines. Un trío necesita al menos dos cartas naturales del mismo valor. Una escalera necesita al menos tres cartas naturales del mismo palo."><strong>A♥ and A♦ are wild.</strong> A trío needs at least two natural cards of the same rank. An escalera needs at least three natural cards of the same suit.</p>
 <details>
 <summary data-es="Preparación y turnos">Set up and take a turn</summary>
-<p data-es="Juegan al menos tres personas. Con tres o cuatro jugadores se usan dos barajas. Si hay más jugadores, se usa una baraja por cada dos personas, redondeando hacia arriba.">Play with at least three people. Use two decks for three or four players. With more players, use one deck for every two people, rounding up.</p>
+<p data-es="Juegan de tres a ocho personas. Con tres o cuatro jugadores se usan dos barajas. Si hay más jugadores, se usa una baraja por cada dos personas, redondeando hacia arriba.">Play with three to eight people. Use two decks for three or four players. With more players, use one deck for every two people, rounding up.</p>
 <p data-es="Reparte 11 cartas a cada jugador. Voltea una carta para iniciar la pila de descartes. Deja las demás boca abajo en el mazo para robar.">Deal 11 cards to each player. Turn one card face up to start the discard pile. Leave the rest face down as the draw pile.</p>
 <p data-es="En tu turno, toma la primera carta de cualquiera de las dos pilas y luego descarta una carta. El turno pasa en sentido horario.">On your turn, take the top card from either pile, then discard one card. Play passes clockwise.</p>
 <p data-es="Si no quieres la primera carta del descarte, otro jugador puede tomarla antes de que robes del mazo. Como penalización, también debe tomar una carta del mazo. Después robas y terminas tu turno.">If you pass on the top discard, another player may take it before you draw from the face-down pile. That player must also take a penalty card from the face-down pile. You then draw and finish your turn.</p>
@@ -68,13 +68,17 @@
 <label for="shared-code" data-es="Código para unirte">Join code</label>
 <input id="shared-code" maxlength="8" inputmode="numeric" placeholder="1234" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="shared-code-help">
 <p id="shared-code-help" class="hint" data-es="Escribe el código de 4 dígitos o déjalo vacío para crear una partida.">Enter the 4-digit code, or leave it blank to create a match.</p>
+<div id="shared-size-field"><label for="shared-size" data-es="Jugadores en la nueva partida">Players in the new match</label>
+<select id="shared-size"><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select>
+<p class="hint" data-es="Inclúyete en el total. Todos tienen 90 segundos para unirse.">Count yourself in the total. Everyone has 90 seconds to join.</p></div>
 <button data-es="Crear o unirte a una partida">Create or join a match</button>
 </form>
 </div>
 <div id="shared-room" hidden>
 <p class="shared-room-code"><strong data-es="Código de la partida">Match code</strong> <output id="shared-room-code"></output></p>
+<div id="shared-countdown" hidden><strong id="join-clock" role="timer"></strong><span id="join-progress"></span></div>
 <div class="actions"><button id="shared-copy" type="button" class="secondary" data-es="Copiar invitación">Copy invite link</button><button id="shared-leave" type="button" class="secondary" data-es="Volver al marcador individual">Back to single-device scoring</button></div>
-<p id="shared-countdown" class="hint" hidden></p>
+
 <button id="shared-discard" type="button" class="secondary" hidden data-es="Descartar y empezar de nuevo">Discard and start over</button>
 <ul id="shared-players"></ul>
 <form id="shared-submit" class="shared-score-form" hidden>

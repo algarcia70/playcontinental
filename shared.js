@@ -38,7 +38,7 @@
   function message(code) {
     const messages = {
       missing: ["This match was not found or expired.", "No se encontró la partida o ya venció."],
-      full: ["This match already has three players.", "La partida ya tiene tres jugadores."],
+      full: ["All seats in this match are taken.", "Todos los lugares están ocupados."],
       duplicate: ["Choose a different player name.", "Elige otro nombre de jugador."],
       code: ["Enter the 4-digit match code.", "Escribe el código de 4 dígitos."],
       locked: ["The 90-second join window ended. Discard this room and start a new one.", "Terminó el plazo de 90 segundos. Descarta esta sala y crea otra."],
@@ -79,30 +79,41 @@
   }
 
   function isLocked() {
-    return room?.names.length < 3 && localDeadline !== null && Date.now() >= localDeadline;
+    return room && room.names.length < (room.capacity ?? 3) && localDeadline !== null && Date.now() >= localDeadline;
   }
 
   function updateJoinTimer() {
     clearTimeout(countdownTimer);
     if (!active || !room) return;
-    const timedLobby = room.names.length < 3 && localDeadline !== null;
+    const capacity = room.capacity ?? 3;
+    const seconds = Math.max(0, Math.ceil((localDeadline - Date.now()) / 1000));
+    const full = room.names.length === capacity;
     const locked = isLocked();
-    countdown.hidden = !timedLobby;
+    countdown.hidden = false;
     discard.hidden = !locked;
     rematch.hidden = locked;
-    copy.disabled = locked || room.names.length === 3;
-    if (!timedLobby) return;
+    copy.disabled = locked || room.names.length === (room.capacity ?? 3);
+    const clock = byId("join-clock");
+    const progress = byId("join-progress");
+    clock.textContent = seconds > 0 ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") : "";
+    progress.textContent = tr(`${room.names.length} of ${capacity} joined`, `${room.names.length} de ${capacity} se unieron`);
+    if (full) {
+      clock.textContent = tr("Table ready", "Mesa lista");
+      return;
+    }
+    if (localDeadline === null) return;
     if (locked) {
-      countdown.textContent = message("locked");
+      clock.textContent = "0:00";
+      progress.textContent += " · " + message("locked");
       form.hidden = true;
       return;
     }
-    const seconds = Math.ceil((localDeadline - Date.now()) / 1000);
-    countdown.textContent = tr(`${seconds}s left to join`, `${seconds} s para unirse`);
+    progress.textContent += tr(" · Time to join", " · Tiempo para unirse");
     countdownTimer = setTimeout(updateJoinTimer, 250);
   }
 
   function showRoom() {
+    updateSizeField();
     byId("shared-start").hidden = active;
     byId("shared-room").hidden = !active;
     if (!active && !freshSetup) return;
@@ -118,7 +129,7 @@
     const completed = hand === handNames().length;
     const playing = !completed && !isLocked();
     updateJoinTimer();
-    const roomReady = room.names.length === 3;
+    const roomReady = room.names.length === (room.capacity ?? 3);
     form.hidden = !playing;
     if (playing) {
       byId("shared-hand").textContent = handNames()[hand];
@@ -130,8 +141,8 @@
       }
       configureInput();
       lobby.textContent = roomReady ? "" : tr(
-        `${room.names.length} of 3 players joined. The hand advances after all three save their scores.`,
-        `Se unieron ${room.names.length} de 3 jugadores. La mano avanza cuando los tres guarden sus puntos.`
+        `The hand advances after all ${room.capacity ?? 3} players save their scores.`,
+        `La mano avanza cuando los ${room.capacity ?? 3} jugadores guarden sus puntos.`
       );
       submitButton.disabled = submitting;
       submitButton.textContent = room.mine
@@ -204,6 +215,9 @@
     statusNode.textContent = "";
   }
 
+  const updateSizeField = () => { byId("shared-size-field").hidden = Boolean(byId("shared-code").value.trim()); };
+  byId("shared-code").addEventListener("input", updateSizeField);
+  updateSizeField();
   connect.onsubmit = async event => {
     event.preventDefault();
     const button = connect.querySelector("button");
@@ -212,7 +226,7 @@
     const name = playerName(byId("shared-name").value);
     const key = code && session?.code === code ? session.key : makeKey();
     try {
-      const data = await request(code ? "/join" : "/create", { name, code, key });
+      const data = await request(code ? "/join" : "/create", { name, code, key, capacity: Number(byId("shared-size").value) });
       session = { code: data.code, key };
       try { localStorage.setItem(sessionKey, JSON.stringify(session)); } catch {}
       const url = new URL(location.href);
@@ -221,6 +235,7 @@
       active = true;
       freshSetup = false;
       receive(data);
+      byId("shared-room-code").scrollIntoView({ block: "center" });
       timer = setTimeout(poll, 4000);
     } catch (error) {
       statusNode.textContent = message(error.message);
@@ -275,7 +290,7 @@
       const data = await request("/state", current);
       if (session !== current || !active) return;
       receive(data);
-      if (data.names.length === 3 || !isLocked()) return;
+      if (data.names.length === (data.capacity ?? 3) || !isLocked()) return;
       byId("shared-name").value = data.names[data.player];
       byId("shared-code").value = "";
       leave(true);
@@ -292,6 +307,7 @@
     freshSetup = true;
     leave(true);
     connect.reset();
+    updateSizeField();
     byId("shared-code").value = "";
     byId("shared-name").value = "";
     byId("shared-players").replaceChildren();

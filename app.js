@@ -278,8 +278,8 @@ function render(draft) {
 byId("start").onsubmit = event => {
   event.preventDefault();
   const names = byId("names").value.split(/[,\n]+/).map(playerName).filter(Boolean);
-  if (names.length < 2 || new Set(names.map(normalize)).size !== names.length) {
-    status(tr("Enter at least two distinct player names.", "Escribe al menos dos nombres de jugadores distintos."));
+  if (names.length < 3 || names.length > 8 || new Set(names.map(normalize)).size !== names.length) {
+    status(tr("Enter three to eight distinct player names.", "Escribe entre tres y ocho nombres distintos."));
     return;
   }
   if (persist({ names, rounds: [] })) {
