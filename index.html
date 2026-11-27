@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Continental Scorecard</title>
+<link rel="stylesheet" href="style.css?v=7">
+<script defer src="app.js?v=7"></script>
+</head>
+<body>
+<main>
+<header class="hero">
+<div class="hero-copy"><h1>Continental</h1><p>Eight hands. Lowest score wins.</p></div>
+<div class="card-fan" aria-hidden="true">
+  <div class="playing-card spade"><span>A ♠</span><b>♠</b><span>A ♠</span></div>
+  <div class="playing-card diamond"><span>Q ♦</span><b>♦</b><span>Q ♦</span></div>
+  <div class="playing-card heart"><span>K ♥</span><b>♥</b><span>K ♥</span></div>
+</div>
+</header>
+<section class="rules" aria-labelledby="rules-title">
+<h2 id="rules-title">How to play</h2>
+<p>Continental is played over eight hands. Build the combination shown for each hand, then get rid of all your cards. The lowest total score wins the match.</p>
+<div class="melds">
+  <div><div class="mini-cards" aria-hidden="true"><span>7♠</span><span>7♥</span><span>7♣</span></div><strong>Trío</strong><p>Three or more cards of the same rank.</p></div>
+  <div><div class="mini-cards red" aria-hidden="true"><span>4♥</span><span>5♥</span><span>6♥</span><span>7♥</span></div><strong>Escalera</strong><p>Four or more consecutive cards in the same suit.</p></div>
+</div>
+<p><strong>A♥ and A♦ are wild.</strong> A trío needs at least two natural cards of the same rank. An escalera needs at least three natural cards of the same suit.</p>
+<details>
+<summary>Set up and take a turn</summary>
+<p>Play with at least three people. Use two decks for three or four players. With more players, use one deck for every two people, rounding up.</p>
+<p>Deal 11 cards to each player. Turn one card face up to start the discard pile. Leave the rest face down as the draw pile.</p>
+<p>On your turn, take the top card from either pile, then discard one card. Play passes clockwise.</p>
+<p>If you pass on the top discard, another player may take it before you draw from the face-down pile. That player must also take a penalty card from the face-down pile. You then draw and finish your turn.</p>
+</details>
+<details>
+<summary>Lay down your cards and go out</summary>
+<p>Once you have the required combination, you may lay it down on your turn and keep any extra cards in your hand. Once you have laid down, you can play extra cards on your turn onto other players’ combinations once they have laid them down.</p>
+<p>The hand ends when someone has no cards left. If the very first player to lay down goes out immediately with no cards left, it’s a <strong>doublette</strong>. Everyone else doubles the points for the cards still in their hands.</p>
+</details>
+<details>
+<summary>Count the points</summary>
+<p>The winner scores zero. Everyone else adds up the cards still in their hands. Enter the original points and select <strong>Double Win</strong> for a doublette.</p>
+<div class="table-wrap"><table aria-label="Card point values">
+<thead><tr><th scope="col">Cards</th><th scope="col">Points per card</th></tr></thead>
+<tbody>
+<tr><th scope="row">2–9</th><td>Face value (a 5 is 5 points)</td></tr>
+<tr><th scope="row">10, J, Q, K</th><td>10</td></tr>
+<tr><th scope="row">Black aces (A♠, A♣)</th><td>20</td></tr>
+<tr><th scope="row">Red aces (A♥, A♦)</th><td>15</td></tr>
+</tbody></table></div>
+</details>
+<details id="hand-guide"><summary>See all eight hands</summary><ol id="hand-list"></ol></details>
+</section>
+<section id="setup">
+<h2>Start a match</h2>
+<form id="start">
+<label for="names">Players</label>
+<p class="hint" id="names-hint">Enter names separated by commas or new lines.</p>
+<textarea id="names" rows="3" placeholder="Ben, Al, and Margie" aria-describedby="names-hint" required></textarea>
+<button>Start match</button>
+</form>
+</section>
+<section id="entry" hidden>
+<h2 id="hand" class="hand-banner" tabindex="-1"></h2>
+<form id="scores">
+<p class="hint" id="winner-help">Tap the winner mark once for a single win, twice for a double win, or a third time to clear it.</p>
+<div class="point point-heading" aria-hidden="true"><span>Player</span><span>Hand score</span><span>Total</span><span>Won</span></div>
+<div id="points"></div>
+<p id="score-error" role="status" class="hint"></p>
+<div class="actions"><button id="save">Save hand</button><button id="cancel" type="button" class="secondary" hidden>Cancel edit</button></div>
+</form>
+<details id="voice-entry">
+<summary>Enter scores by voice</summary>
+<label for="voice-language">Dictation language</label>
+<select id="voice-language"><option value="en-US">English</option><option value="es-US">Español</option></select>
+<label for="dictation">Say the scores</label>
+<p class="hint" id="voice-hint">Call the original points before doubling.</p>
+<div class="voice-panel">
+  <button id="mic" type="button" aria-describedby="mic-note">
+    <svg viewBox="0 0 24 24" aria-hidden="true" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"/></svg>
+    <span id="mic-label">Site microphone</span>
+  </button>
+  <div class="voice-level"><span id="level-label">Voice activity</span><meter id="mic-level" min="0" max="100" value="0" aria-labelledby="level-label"></meter></div>
+  <p id="mic-status" role="status">Tap the site microphone to start.</p>
+</div>
+<p id="mic-note" class="hint">Your browser may process speech online.</p>
+<button id="keyboard-mic" type="button" class="secondary">Use keyboard mic</button>
+<p class="hint" id="keyboard-help">Tap the microphone on your phone’s keyboard when it opens.</p>
+<textarea id="dictation" lang="en" rows="3" placeholder="Al won. Ben got 14. Margie got 8." aria-describedby="voice-hint"></textarea>
+<button id="review" class="secondary">Review spoken scores</button>
+</details>
+</section>
+<p id="status" role="status"></p>
+<section id="board" hidden>
+<h2>Scorecard</h2>
+<p id="result"></p>
+<div class="table-wrap" tabindex="0" aria-label="Scores for all eight hands"><table id="table"></table></div>
+<p class="hint">— Hand winner · XX Doublette winner</p>
+<div class="actions"><button class="secondary" id="download">Download spreadsheet (CSV)</button><button class="secondary" id="reset">New match</button></div>
+<p class="hint">This match is saved in this browser.</p>
+</section>
+</main>
+</body>
+</html>
