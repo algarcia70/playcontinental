@@ -14,9 +14,15 @@
   const submitButton = byId("shared-send");
   const lobby = byId("shared-lobby");
   const scoreStatus = byId("shared-save-status");
+  const countdown = byId("shared-countdown");
+  const discard = byId("shared-discard");
+  const rematch = byId("shared-rematch");
+  const copy = byId("shared-copy");
   let session;
   let room;
-  let presentedHand = -1;
+  let presentedHand = "";
+  let localDeadline = null;
+  let countdownTimer;
   let active = false;
   let submitting = false;
   let timer;
@@ -33,7 +39,9 @@
       missing: ["This match was not found or expired.", "No se encontró la partida o ya venció."],
       full: ["This match already has three players.", "La partida ya tiene tres jugadores."],
       duplicate: ["Choose a different player name.", "Elige otro nombre de jugador."],
-      code: ["Enter the 8-character match code.", "Escribe el código de 8 caracteres."],
+      code: ["Enter the 4-digit match code.", "Escribe el código de 4 dígitos."],
+      locked: ["The 90-second join window ended. Discard this room and start a new one.", "Terminó el plazo de 90 segundos. Descarta esta sala y crea otra."],
+      rematch: ["The match has changed. Check the shared scorecard.", "La partida cambió. Revisa el marcador compartido."],
       name: ["Enter a name of 1 to 40 characters.", "Escribe un nombre de entre 1 y 40 caracteres."],
       moved: ["The hand already advanced. Check the new combination.", "La mano ya avanzó. Revisa la nueva combinación."],
       auth: ["This browser is no longer signed into this match.", "Este navegador ya no está conectado a la partida."],
@@ -69,6 +77,29 @@
       : tr("Single Win · 0 points", "Victoria simple · 0 puntos");
   }
 
+  function isLocked() {
+    return room?.names.length < 3 && localDeadline !== null && Date.now() >= localDeadline;
+  }
+
+  function updateJoinTimer() {
+    clearTimeout(countdownTimer);
+    if (!active || !room) return;
+    const timedLobby = room.names.length < 3 && localDeadline !== null;
+    const locked = isLocked();
+    countdown.hidden = !timedLobby;
+    discard.hidden = !locked;
+    copy.disabled = locked || room.names.length === 3;
+    if (!timedLobby) return;
+    if (locked) {
+      countdown.textContent = message("locked");
+      form.hidden = true;
+      return;
+    }
+    const seconds = Math.ceil((localDeadline - Date.now()) / 1000);
+    countdown.textContent = tr(`${seconds}s left to join`, `${seconds} s para unirse`);
+    countdownTimer = setTimeout(updateJoinTimer, 250);
+  }
+
   function showRoom() {
     byId("shared-start").hidden = active;
     byId("shared-room").hidden = !active;
@@ -81,13 +112,17 @@
       return element("li", name + you + progress);
     }));
     const hand = room.rounds.length;
-    const playing = hand < handNames().length;
+    const completed = hand === handNames().length;
+    const playing = !completed && !isLocked();
+    rematch.hidden = !completed;
+    updateJoinTimer();
     const roomReady = room.names.length === 3;
     form.hidden = !playing;
     if (playing) {
       byId("shared-hand").textContent = handNames()[hand];
-      if (presentedHand !== hand) {
-        presentedHand = hand;
+      const handKey = `${room.matchNumber ?? 1}:${hand}`;
+      if (presentedHand !== handKey) {
+        presentedHand = handKey;
         kind.value = room.mine?.kind ?? "points";
         score.value = room.mine?.kind === "points" ? room.mine.points : "";
       }
@@ -114,6 +149,13 @@
 
   function receive(data) {
     if (room && room.code === data.code && data.version < room.version) return;
+    if (!room || room.code !== data.code) {
+      localDeadline = null;
+    }
+    if (data.joinUntil && Number.isFinite(data.serverNow)) {
+      const inferred = Date.now() + data.joinUntil - data.serverNow;
+      localDeadline = localDeadline === null ? inferred : Math.min(localDeadline, inferred);
+    }
     if (!room || room.code !== data.code || room.version !== data.version) {
       room = data;
       showRoom();
@@ -146,9 +188,11 @@
 
   function leave(forget) {
     clearTimeout(timer);
+    clearTimeout(countdownTimer);
     active = false;
     room = null;
-    presentedHand = -1;
+    presentedHand = "";
+    localDeadline = null;
     if (forget) {
       session = null;
       try { localStorage.removeItem(sessionKey); } catch {}
@@ -184,13 +228,13 @@
 
   form.onsubmit = async event => {
     event.preventDefault();
-    if (submitting || !active || !room || form.hidden) return;
+    if (submitting || !active || !room || form.hidden || isLocked()) return;
     const current = session;
     const hand = room.rounds.length;
     submitting = submitButton.disabled = true;
     scoreStatus.textContent = tr("Saving…", "Guardando…");
     try {
-      const data = await request("/submit", { ...current, hand, kind: kind.value, points: kind.value === "points" ? score.valueAsNumber : 0 });
+      const data = await request("/submit", { ...current, hand, matchNumber: room.matchNumber ?? 1, kind: kind.value, points: kind.value === "points" ? score.valueAsNumber : 0 });
       if (session === current && active) {
         receive(data);
         if (data.rounds.length > hand && !form.hidden) {
@@ -209,7 +253,8 @@
     kind.value = kind.value === "points" ? "single" : kind.value === "single" ? "double" : "points";
     configureInput();
   };
-  byId("shared-copy").onclick = async () => {
+  copy.onclick = async () => {
+    if (!room || isLocked()) return;
     const url = new URL("/", location.origin);
     url.searchParams.set("join", room.code);
     try {
@@ -217,6 +262,38 @@
       statusNode.textContent = tr("Invite link copied.", "Se copió el enlace de invitación.");
     } catch {
       statusNode.textContent = tr(`Share the match code ${room.code}.`, `Comparte el código ${room.code}.`);
+    }
+  };
+  discard.onclick = async () => {
+    if (!active || !isLocked() || discard.disabled) return;
+    const current = session;
+    discard.disabled = true;
+    try {
+      const data = await request("/state", current);
+      if (session !== current || !active) return;
+      receive(data);
+      if (data.names.length === 3 || !isLocked()) return;
+      byId("shared-name").value = data.names[data.player];
+      byId("shared-code").value = "";
+      leave(true);
+      byId("shared-name").focus();
+    } catch (error) {
+      if (session === current && active) statusNode.textContent = message(error.message);
+    } finally {
+      discard.disabled = false;
+    }
+  };
+  rematch.onclick = async () => {
+    if (!active || !room || rematch.disabled || room.rounds.length !== handNames().length) return;
+    const current = session;
+    rematch.disabled = true;
+    try {
+      const data = await request("/rematch", { ...current, matchNumber: room.matchNumber ?? 1 });
+      if (session === current && active) receive(data);
+    } catch (error) {
+      if (session === current && active) statusNode.textContent = message(error.message);
+    } finally {
+      rematch.disabled = false;
     }
   };
   byId("shared-leave").onclick = () => {

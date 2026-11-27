@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Continental Scorecard</title>
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 <script defer src="app.js?v=9"></script>
 <script defer src="shared-config.js"></script>
-<script defer src="shared.js?v=13"></script>
+<script defer src="shared.js?v=14"></script>
 </head>
 <body>
 <main>
@@ -66,14 +66,16 @@
 <label for="shared-name" data-es="Tu nombre">Your name</label>
 <input id="shared-name" required maxlength="40" autocomplete="given-name">
 <label for="shared-code" data-es="Código para unirte">Join code</label>
-<input id="shared-code" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="shared-code-help">
-<p id="shared-code-help" class="hint" data-es="Si vas a crear una partida, deja el código vacío.">Leave the code blank when creating a match.</p>
+<input id="shared-code" maxlength="8" inputmode="numeric" placeholder="1234" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="shared-code-help">
+<p id="shared-code-help" class="hint" data-es="Escribe el código de 4 dígitos o déjalo vacío para crear una partida.">Enter the 4-digit code, or leave it blank to create a match.</p>
 <button data-es="Crear o unirte a una partida">Create or join a match</button>
 </form>
 </div>
 <div id="shared-room" hidden>
 <p class="shared-room-code"><strong data-es="Código de la partida">Match code</strong> <output id="shared-room-code"></output></p>
 <div class="actions"><button id="shared-copy" type="button" class="secondary" data-es="Copiar invitación">Copy invite link</button><button id="shared-leave" type="button" class="secondary" data-es="Volver al marcador individual">Back to single-device scoring</button></div>
+<p id="shared-countdown" class="hint" hidden></p>
+<button id="shared-discard" type="button" class="secondary" hidden data-es="Descartar y empezar de nuevo">Discard and start over</button>
 <ul id="shared-players"></ul>
 <form id="shared-submit" class="shared-score-form" hidden>
 <h3 id="shared-hand" class="hand-banner"></h3>
@@ -99,6 +101,7 @@
 </form>
 <h3 data-es="Marcador compartido">Shared scorecard</h3>
 <p id="shared-result"></p>
+<button id="shared-rematch" type="button" hidden data-es="Nueva partida con los mismos jugadores">Start a new match with the same players</button>
 <div class="table-wrap" tabindex="0" aria-label="Shared scores" data-es-label="Puntos compartidos"><table id="shared-table"></table></div>
 </div>
 <p id="shared-status" role="status"></p>
