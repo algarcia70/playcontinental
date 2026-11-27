@@ -8,6 +8,7 @@
   const connect = byId("shared-connect");
   const form = byId("shared-submit");
   const kind = byId("shared-kind");
+  const win = byId("shared-win");
   const score = byId("shared-score");
   const statusNode = byId("shared-status");
   const submitButton = byId("shared-send");
@@ -54,7 +55,17 @@
     const enterPoints = kind.value === "points";
     byId("shared-entry").hidden = !enterPoints;
     score.disabled = !enterPoints;
-    byId("shared-zero").hidden = enterPoints;
+    const double = kind.value === "double";
+    win.textContent = enterPoints ? "□" : double ? "✓✓" : "✓";
+    win.dataset.win = enterPoints ? "" : kind.value;
+    win.setAttribute("aria-label", enterPoints ? tr("Mark single win", "Marcar victoria simple")
+      : double ? tr("Double Win. Clear winner mark", "Victoria doble. Quitar la marca")
+      : tr("Single Win. Mark double win", "Victoria simple. Marcar victoria doble"));
+    const result = byId("shared-zero");
+    result.hidden = enterPoints;
+    result.textContent = double
+      ? tr("Double Win · 0 points", "Victoria doble · 0 puntos")
+      : tr("Single Win · 0 points", "Victoria simple · 0 puntos");
   }
 
   function showRoom() {
@@ -186,7 +197,10 @@
     }
   };
 
-  kind.onchange = configureInput;
+  win.onclick = () => {
+    kind.value = kind.value === "points" ? "single" : kind.value === "single" ? "double" : "points";
+    configureInput();
+  };
   byId("shared-copy").onclick = async () => {
     const url = new URL("/", location.origin);
     url.searchParams.set("join", room.code);

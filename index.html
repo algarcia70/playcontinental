@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="style.css?v=10">
 <script defer src="app.js?v=9"></script>
 <script defer src="shared-config.js"></script>
-<script defer src="shared.js?v=10"></script>
+<script defer src="shared.js?v=11"></script>
 </head>
 <body>
 <main>
@@ -79,17 +79,17 @@
 <form id="shared-submit" class="shared-score-form" hidden>
 <h3 data-es="Anota tu resultado">Enter your score</h3>
 <p id="shared-lobby" class="hint" role="status"></p>
-<label for="shared-kind" data-es="Tu resultado">Your result</label>
-<select id="shared-kind">
-<option value="points" data-es="Tengo puntos">I have points</option>
-<option value="single" data-es="Gané la mano">I won the hand</option>
-<option value="double" data-es="Gané por doublette">I won with a doublette</option>
-</select>
+<div class="actions">
+  <button id="shared-win" type="button" class="winner-check" aria-describedby="shared-win-help">□</button>
+  <strong id="shared-win-label" data-es="Marca de ganador">Winner mark</strong>
+</div>
+<p id="shared-win-help" class="hint" data-es="Si ganaste, toca una vez para victoria simple, dos para victoria doble y tres para quitar la marca.">If you won, tap once for a single win, twice for a double win, or a third time to clear it.</p>
+<input id="shared-kind" type="hidden" value="points">
 <div id="shared-entry">
 <label for="shared-score" data-es="Tus puntos antes de duplicar">Your points before doubling</label>
 <input id="shared-score" type="number" placeholder="0" inputmode="numeric" min="0" max="9999" step="1" required>
 </div>
-<p id="shared-zero" class="hint" hidden data-es="Quien gana la mano anota 0 puntos.">The hand winner scores 0 points.</p>
+<p id="shared-zero" class="hint" hidden></p>
 <button id="shared-send" data-es="Enviar mis puntos">Submit my score</button>
 </form>
 <h3 data-es="Marcador compartido">Shared scorecard</h3>
