@@ -13,6 +13,7 @@
   const statusNode = byId("shared-status");
   const submitButton = byId("shared-send");
   const lobby = byId("shared-lobby");
+  const scoreStatus = byId("shared-save-status");
   let session;
   let room;
   let presentedHand = -1;
@@ -82,7 +83,7 @@
     const hand = room.rounds.length;
     const playing = hand < handNames().length;
     const roomReady = room.names.length === 3;
-    byId("shared-hand").hidden = form.hidden = !playing;
+    form.hidden = !playing;
     if (playing) {
       byId("shared-hand").textContent = handNames()[hand];
       if (presentedHand !== hand) {
@@ -92,21 +93,22 @@
       }
       configureInput();
       lobby.textContent = roomReady ? "" : tr(
-        `${room.names.length} of 3 players joined. You can enter your score now and submit when all three have joined.`,
-        `Se unieron ${room.names.length} de 3 jugadores. Puedes escribir tus puntos ahora y enviarlos cuando los tres se hayan unido.`
+        `${room.names.length} of 3 players joined. The hand advances after all three save their scores.`,
+        `Se unieron ${room.names.length} de 3 jugadores. La mano avanza cuando los tres guarden sus puntos.`
       );
-      submitButton.disabled = submitting || !roomReady;
+      submitButton.disabled = submitting;
       submitButton.textContent = room.mine
-        ? tr("Update my score", "Actualizar mis puntos") : tr("Submit my score", "Enviar mis puntos");
+        ? tr("Update my score", "Actualizar mis puntos") : tr("Save my score", "Guardar mis puntos");
     }
     renderScorecard(room, byId("shared-table"), byId("shared-result"));
+    statusNode.textContent = "";
     if (room.dispute) {
-      statusNode.textContent = tr("Exactly one player must claim the win. Correct your submission to continue.",
+      scoreStatus.textContent = tr("Exactly one player must claim the win. Correct your submission to continue.",
         "Solo un jugador debe marcar que ganó. Corrige tu resultado para continuar.");
     } else if (room.mine) {
-      statusNode.textContent = tr("Score submitted. Waiting for the other players.", "Puntos enviados. Esperando a los demás.");
+      scoreStatus.textContent = tr("Score saved. Waiting for the other players.", "Puntos guardados. Esperando a los demás.");
     } else {
-      statusNode.textContent = "";
+      scoreStatus.textContent = "";
     }
   }
 
@@ -182,18 +184,24 @@
 
   form.onsubmit = async event => {
     event.preventDefault();
-    if (submitting || !active || room?.names.length !== 3) return;
+    if (submitting || !active || !room || form.hidden) return;
     const current = session;
     const hand = room.rounds.length;
     submitting = submitButton.disabled = true;
+    scoreStatus.textContent = tr("Saving…", "Guardando…");
     try {
       const data = await request("/submit", { ...current, hand, kind: kind.value, points: kind.value === "points" ? score.valueAsNumber : 0 });
-      if (session === current && active) receive(data);
+      if (session === current && active) {
+        receive(data);
+        if (data.rounds.length > hand && !form.hidden) {
+          scoreStatus.textContent = tr("Score saved. The next hand is ready.", "Puntos guardados. La próxima mano está lista.");
+        }
+      }
     } catch (error) {
-      if (session === current && active) statusNode.textContent = message(error.message);
+      if (session === current && active) scoreStatus.textContent = message(error.message);
     } finally {
       submitting = false;
-      submitButton.disabled = !active || room?.names.length !== 3;
+      submitButton.disabled = !active;
     }
   };
 

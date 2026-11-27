@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Continental Scorecard</title>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <script defer src="app.js?v=9"></script>
 <script defer src="shared-config.js"></script>
-<script defer src="shared.js?v=11"></script>
+<script defer src="shared.js?v=13"></script>
 </head>
 <body>
 <main>
@@ -75,8 +75,9 @@
 <p class="shared-room-code"><strong data-es="Código de la partida">Match code</strong> <output id="shared-room-code"></output></p>
 <div class="actions"><button id="shared-copy" type="button" class="secondary" data-es="Copiar invitación">Copy invite link</button><button id="shared-leave" type="button" class="secondary" data-es="Volver al marcador individual">Back to single-device scoring</button></div>
 <ul id="shared-players"></ul>
-<h3 id="shared-hand" class="hand-banner" hidden></h3>
 <form id="shared-submit" class="shared-score-form" hidden>
+<h3 id="shared-hand" class="hand-banner"></h3>
+<div class="shared-score-body">
 <h3 data-es="Anota tu resultado">Enter your score</h3>
 <p id="shared-lobby" class="hint" role="status"></p>
 <div class="shared-score-row">
@@ -92,7 +93,9 @@
 </div>
 <p id="shared-win-help" class="hint" data-es="Si ganaste, toca una vez para victoria simple, dos para victoria doble y tres para quitar la marca.">If you won, tap once for a single win, twice for a double win, or a third time to clear it.</p>
 <input id="shared-kind" type="hidden" value="points">
-<button id="shared-send" data-es="Enviar mis puntos">Submit my score</button>
+<button id="shared-send" data-es="Guardar mis puntos">Save my score</button>
+<p id="shared-save-status" class="hint" role="status"></p>
+</div>
 </form>
 <h3 data-es="Marcador compartido">Shared scorecard</h3>
 <p id="shared-result"></p>
