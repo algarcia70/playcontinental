@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Continental Scorecard</title>
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 <script defer src="scan.js?v=4"></script>
-<script defer src="app.js?v=13"></script>
+<script defer src="app.js?v=14"></script>
 <script defer src="shared-config.js"></script>
-<script defer src="shared.js?v=18"></script>
+<script defer src="shared.js?v=19"></script>
 </head>
 <body>
 <main>
@@ -19,18 +19,14 @@
 </nav>
 <header class="hero">
 <div class="hero-copy"><h1>Continental</h1><p data-es="Ocho manos. Gana quien tenga menos puntos.">Eight hands. Lowest score wins.</p></div>
-<div class="card-fan" aria-hidden="true">
-  <div class="playing-card spade"><span>A ♠</span><b>♠</b><span>A ♠</span></div>
-  <div class="playing-card diamond"><span>Q ♦</span><b>♦</b><span>Q ♦</span></div>
-  <div class="playing-card heart"><span>K ♥</span><b>♥</b><span>K ♥</span></div>
-</div>
+<div class="card-fan" id="hero-cards" aria-hidden="true"></div>
 </header>
 <section class="rules" aria-labelledby="rules-title">
 <h2 id="rules-title" data-es="Cómo jugar">How to play</h2>
 <p data-es="El Continental se juega en ocho manos. Forma la combinación indicada en cada mano y deshazte de todas tus cartas. Gana quien sume menos puntos.">Continental is played over eight hands. Build the combination shown for each hand, then get rid of all your cards. The lowest total score wins the match.</p>
 <div class="melds">
-  <div><div class="mini-cards" aria-hidden="true"><span>7♠</span><span>7♥</span><span>7♣</span></div><strong data-es="Trío">Three of a kind</strong><p data-es="Tres o más cartas del mismo valor.">Three or more cards of the same rank.</p></div>
-  <div><div class="mini-cards red" aria-hidden="true"><span>4♥</span><span>5♥</span><span>6♥</span><span>7♥</span></div><strong data-es="Escalera">Straight</strong><p data-es="Cuatro o más cartas consecutivas del mismo palo.">Four or more consecutive cards in the same suit.</p></div>
+  <div><div id="rule-trio" class="card-group" aria-hidden="true"></div><strong data-es="Trío">Three of a kind</strong><p data-es="Tres o más cartas del mismo valor.">Three or more cards of the same rank.</p></div>
+  <div><div id="rule-run" class="card-group" aria-hidden="true"></div><strong data-es="Escalera">Straight</strong><p data-es="Cuatro o más cartas consecutivas del mismo palo.">Four or more consecutive cards in the same suit.</p></div>
 </div>
 <p data-es="Los ases A♥ y A♦ son comodines. Un trío necesita al menos dos cartas naturales del mismo valor. Una escalera necesita al menos tres cartas naturales del mismo palo."><strong>A♥ and A♦ are wild.</strong> A trío needs at least two natural cards of the same rank. An escalera needs at least three natural cards of the same suit.</p>
 <details>
@@ -43,11 +39,11 @@
 <details>
 <summary data-es="Bajar las cartas y cerrar la mano">Lay down your cards and go out</summary>
 <p data-es="Cuando tengas la combinación requerida, puedes bajarla en tu turno y conservar las cartas que te sobren. Después de bajar, puedes añadir cartas sobrantes a las combinaciones que otros jugadores ya hayan bajado, siempre en tu turno.">Once you have the required combination, you may lay it down on your turn and keep any extra cards in your hand. Once you have laid down, you can play extra cards on your turn onto other players’ combinations once they have laid them down.</p>
-<p data-es="La mano termina cuando alguien se queda sin cartas. Si el primer jugador que baja se queda sin cartas en ese mismo momento, hace una doublette. Los demás duplican los puntos de las cartas que aún tienen en la mano.">The hand ends when someone has no cards left. If the very first player to lay down goes out immediately with no cards left, it’s a <strong>doublette</strong>. Everyone else doubles the points for the cards still in their hands.</p>
+<p data-es="La mano termina cuando alguien se queda sin cartas. Si el primer jugador que baja se queda sin cartas en ese mismo momento, hace una doublette. Los demás duplican los puntos de las cartas que aún tienen en la mano.">The hand ends when someone has no cards left. If the very first player to lay down goes out immediately with no cards left, it’s a <strong>Double Win</strong>. Everyone else doubles the points for the cards still in their hands.</p>
 </details>
 <details>
 <summary data-es="Cómo contar los puntos">Count the points</summary>
-<p data-es="El ganador anota cero. Los demás suman los puntos de sus cartas restantes. Introduce los puntos originales y marca una victoria doble para una doublette.">The winner scores zero. Everyone else adds up the cards still in their hands. Enter the original points and select <strong>Double Win</strong> for a doublette.</p>
+<p data-es="El ganador anota cero. Los demás suman los puntos de sus cartas restantes. Introduce los puntos originales y marca una victoria simple o una victoria doble (doublette).">The winner scores zero. Everyone else adds up the cards still in their hands. Enter the original points and select <strong>Win</strong> or <strong>Double Win</strong>.</p>
 <div class="table-wrap"><table aria-label="Card point values" data-es-label="Valores de las cartas">
 <thead><tr><th scope="col" data-es="Cartas">Cards</th><th scope="col" data-es="Puntos por carta">Points per card</th></tr></thead>
 <tbody>
@@ -157,7 +153,7 @@
 <h2 data-es="Marcador">Scorecard</h2>
 <p id="result"></p>
 <div class="table-wrap" tabindex="0" aria-label="Scores for all eight hands" data-es-label="Puntos de las ocho manos"><table id="table"></table></div>
-<p class="hint" data-es="— Ganador de la mano · XX Ganador por doublette">— Hand winner · XX Doublette winner</p>
+<p class="hint" data-es="— Ganador de la mano · XX Ganador por doublette">— Hand winner · XX Double Win</p>
 <div class="actions"><button class="secondary" id="download" data-es="Descargar marcador (CSV)">Download spreadsheet (CSV)</button></div>
 <div class="match-actions"><button id="solo-rematch" type="button" data-es="Nueva partida con los mismos jugadores">New match with same players</button>
 <button id="reset" type="button" class="secondary" data-es="Nueva partida con jugadores nuevos">New match with new players</button></div>

@@ -71,12 +71,12 @@
     win.dataset.win = enterPoints ? "" : kind.value;
     win.setAttribute("aria-label", enterPoints ? tr("Mark single win", "Marcar victoria simple")
       : double ? tr("Double Win. Clear winner mark", "Victoria doble. Quitar la marca")
-      : tr("Single Win. Mark double win", "Victoria simple. Marcar victoria doble"));
+      : tr("Win. Mark double win", "Victoria simple. Marcar victoria doble"));
     const result = byId("shared-zero");
     result.hidden = enterPoints;
     result.textContent = double
       ? tr("Double Win · 0 points", "Victoria doble · 0 puntos")
-      : tr("Single Win · 0 points", "Victoria simple · 0 puntos");
+      : tr("Win · 0 points", "Victoria simple · 0 puntos");
   }
 
   function isLocked() {
@@ -133,7 +133,7 @@
     const roomReady = room.names.length === (room.capacity ?? 3);
     form.hidden = !playing;
     if (playing) {
-      byId("shared-hand").textContent = handNames()[hand];
+      showHandTitle(byId("shared-hand"), hand);
       const handKey = `${room.matchNumber ?? 1}:${hand}`;
       if (presentedHand !== handKey) {
         presentedHand = handKey;

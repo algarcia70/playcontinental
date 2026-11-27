@@ -144,6 +144,51 @@ function element(tag, text) {
   return node;
 }
 
+// Left-to-right order in the card-face image.
+const deckFaces = "AS QH KC 7S 7H 7C 9S 9H 9C 3S 3H 3C 8S 8H 8C 4H 5H 6H 6S 2D 3D 4D 5D".split(" ");
+const trios = [7, 9, 3, 8].map(rank => ["S", "H", "C"].map(suit => rank + suit));
+const runs = [
+  ["4H", "5H", "6H", "7H"],
+  ["6S", "7S", "8S", "9S"],
+  ["2D", "3D", "4D", "5D"]
+];
+const handExamples = [
+  [trios[0], trios[1]], [runs[0], trios[1]], [runs[0], runs[1]],
+  trios.slice(0, 3), [trios[1], trios[2], runs[0]], [runs[0], runs[1], trios[2]],
+  runs, trios
+];
+
+function cardFace(code) {
+  const face = element("span");
+  face.className = "deck-face";
+  face.dataset.card = code;
+  face.style.backgroundSize = (deckFaces.length * 100) + "% 100%";
+  face.style.backgroundPosition = (deckFaces.indexOf(code) / (deckFaces.length - 1) * 100) + "% 0";
+  const suit = code.slice(-1);
+  const corner = element("span", code.slice(0, -1));
+  corner.className = "card-index";
+  corner.append(element("small", { S: "♠", H: "♥", C: "♣", D: "♦" }[suit]));
+  face.append(corner);
+  return face;
+}
+
+function showHandTitle(heading, index) {
+  const examples = element("span");
+  examples.className = "meld-examples";
+  examples.setAttribute("aria-hidden", "true");
+  for (const meld of handExamples[index]) {
+    const group = element("span");
+    group.className = "card-group";
+    group.append(...meld.map(cardFace));
+    examples.append(group);
+  }
+  heading.replaceChildren(element("span", handNames()[index]), examples);
+}
+
+byId("hero-cards").append(...["AS", "QH", "KC"].map(cardFace));
+byId("rule-trio").append(...trios[0].map(cardFace));
+byId("rule-run").append(...runs[0].map(cardFace));
+
 function updatePoints() {
   match.names.forEach((_, index) => {
     const input = byId(`point-${index}`);
@@ -159,8 +204,8 @@ function updatePoints() {
     const mark = won ? doubleWin ? "✓✓" : "✓" : "□";
     winnerCheck.textContent = mark;
     winnerCheck.dataset.win = won ? doubleWin ? "double" : "single" : "";
-    winnerCheck.setAttribute("aria-label", `${match.names[index]}: ${won ? doubleWin ? tr("Double Win. Clear winner", "Victoria doble. Quitar la marca") : tr("Single Win. Mark double win", "Victoria simple. Marcar victoria doble") : tr("Mark single win", "Marcar victoria simple")}`);
-    win.textContent = doubleWin ? tr("Double Win", "Victoria doble") : tr("Single Win", "Victoria simple");
+    winnerCheck.setAttribute("aria-label", `${match.names[index]}: ${won ? doubleWin ? tr("Double Win. Clear winner", "Victoria doble. Quitar la marca") : tr("Win. Mark double win", "Victoria simple. Marcar victoria doble") : tr("Mark single win", "Marcar victoria simple")}`);
+    win.textContent = doubleWin ? tr("Double Win", "Victoria doble") : tr("Win", "Victoria simple");
 
     handScore.textContent = !won && doubleWin && countedPoints !== null ? tr(`${countedPoints} counted`, `${countedPoints} computados`) : "";
   });
@@ -221,7 +266,7 @@ function render(draft) {
   });
   if (byId("entry").hidden) return;
   const index = editing ?? rounds.length;
-  byId("hand").textContent = handNames()[index];
+  showHandTitle(byId("hand"), index);
   byId("dictation").value = draft?.transcript ?? "";
   const round = rounds[index];
   handWinner = draft ? draft.winner : round?.winner ?? null;
@@ -247,7 +292,7 @@ function render(draft) {
     output.htmlFor = input.id;
     const score = element("div");
     score.className = "point-score";
-    const win = element("span", tr("Single Win", "Victoria simple"));
+    const win = element("span", tr("Win", "Victoria simple"));
     win.className = "win-type";
     win.id = `win-${player}`;
     const total = element("span", totals[player]);
@@ -345,7 +390,7 @@ byId("reset").onclick = () => restartSolo(false);
 
 function spreadsheet({ names, rounds }) {
   const rows = [
-    [tr("Hand", "Mano"), tr("Winner", "Ganador"), tr("Doublette", "Doublette"), ...names, ...names.map(name => tr(`Original points – ${name}`, `Puntos originales – ${name}`))],
+    [tr("Hand", "Mano"), tr("Winner", "Ganador"), tr("Double Win", "Doublette"), ...names, ...names.map(name => tr(`Original points – ${name}`, `Puntos originales – ${name}`))],
     ...handNames().map((hand, index) => {
       const round = rounds[index];
       return [hand, round ? names[round.winner] : "", round ? round.doublette ? tr("Yes", "Sí") : tr("No", "No") : "",

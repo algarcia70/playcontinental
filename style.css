@@ -30,12 +30,6 @@ td button{min-height:40px;padding:.3rem .55rem;font-size:.88rem}
 .hero h1{font-size:clamp(2.1rem,7vw,4.4rem);letter-spacing:-.045em;color:#fff5db}
 .hero p{color:#e4ecd9;margin:.65rem 0 0}
 .card-fan{position:relative;flex:0 0 clamp(6rem,28vw,12rem);height:clamp(6.6rem,26vw,11rem)}
-.playing-card{position:absolute;top:50%;left:50%;display:flex;flex-direction:column;justify-content:space-between;width:clamp(3.4rem,14vw,6.1rem);aspect-ratio:2/3;padding:clamp(.32rem,1.4vw,.65rem);border:1px solid #e5d4ac;border-radius:.55rem;background:#fff8e4;box-shadow:0 .35rem .85rem #071c1590;color:#213f31;font:700 clamp(.62rem,2vw,.88rem)/1 Georgia,serif}
-.playing-card b{text-align:center;font-size:clamp(1.5rem,5.5vw,3.05rem)}
-.playing-card span:last-child{transform:rotate(180deg)}
-.spade{transform:translate(-92%,-45%) rotate(-24deg)}
-.diamond{transform:translate(-57%,-55%) rotate(-3deg);color:#a84134;background:#f4e8c6}
-.heart{transform:translate(-17%,-42%) rotate(18deg);color:#a84134}
 section{box-shadow:0 5px 16px #203e2610}
 .voice-panel{display:grid;grid-template-columns:auto minmax(4rem,1fr);align-items:center;gap:.6rem 1rem;background:#eaf4ec;border:1px solid #c3d9c9;border-radius:.8rem;padding:.8rem;margin:.55rem 0}
 #mic{display:flex;align-items:center;justify-content:center;gap:.45rem;min-height:48px}
@@ -49,11 +43,6 @@ section{box-shadow:0 5px 16px #203e2610}
 .melds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
 .melds>div{background:#edf4ed;border:1px solid #d0dfd2;border-radius:.7rem;padding:.7rem}
 .melds p{font-size:.9rem;margin:.2rem 0 0}
-.mini-cards{display:flex;margin:0 0 .45rem;padding-left:.2rem}
-.mini-cards span{display:grid;place-items:center;width:2rem;height:2.65rem;border:1px solid #ceb995;border-radius:.25rem;background:#fff8e4;color:#17372a;font:700 .83rem Georgia,serif;box-shadow:0 2px 4px #153e2e24;transform:rotate(-7deg)}
-.mini-cards span+span{margin-left:-.24rem;transform:none}
-.mini-cards span:last-child{transform:rotate(7deg)}
-.mini-cards.red span,.mini-cards:not(.red) span:nth-child(2){color:#a53936}
 summary{cursor:pointer;color:var(--green);font-weight:700;padding:.35rem 0}
 #hand-list{columns:2;padding-left:1.45rem;margin:.35rem 0}
 #hand-list li{break-inside:avoid;margin-bottom:.2rem}
@@ -115,3 +104,19 @@ main:has(#shared-room:not([hidden])) :is(#setup,#entry,#board){display:none}
 #scan-cards{box-sizing:border-box;width:100%;padding:.55rem;font:inherit}
 #scan-close{margin-top:.6rem}
 .scan-small{font-size:.87rem;padding:.4rem .55rem}
+
+.deck-face{display:inline-block;position:relative;flex:none;width:var(--card-width,2.7rem);aspect-ratio:142/198;border-radius:7%/5%;background:#fff url("card-faces.png") no-repeat;box-shadow:0 1px 2px #10231766,0 3px 5px #10231722}
+.card-fan .deck-face{position:absolute;top:50%;left:50%;--card-width:clamp(3.4rem,14vw,6.4rem);box-shadow:0 5px 12px #071c1560}
+.card-fan .deck-face:nth-child(1){transform:translate(-99%,-49%) rotate(-23deg)}
+.card-fan .deck-face:nth-child(2){transform:translate(-60%,-56%) rotate(-5deg)}
+.card-fan .deck-face:nth-child(3){transform:translate(-17%,-45%) rotate(15deg)}
+.card-fan .card-index{display:none}
+.card-group{display:inline-flex;align-items:center;flex:none}
+.card-group .deck-face+.deck-face{margin-left:calc(var(--card-width,2.7rem)*-.49)}
+.card-index{position:absolute;top:2%;left:2%;min-width:31%;padding:.02em .07em .08em;border-radius:15%;background:white;color:#141616;text-align:center;font:700 .91rem/.85 Georgia,serif}
+.card-index small{display:block;font:normal .78em/1 Georgia,serif}
+.deck-face:is([data-card$="H"],[data-card$="D"]) .card-index{color:#ad1724}
+.melds .card-group{display:flex;margin:.1rem 0 .55rem}
+.hand-banner{display:flex;align-items:center;justify-content:space-between;gap:.65rem 1rem;flex-wrap:wrap}
+.meld-examples{display:flex;flex-wrap:wrap;gap:.55rem 1rem;max-width:100%;align-items:center;--card-width:2.95rem}
+@media(max-width:420px){.melds .card-group{--card-width:2.15rem}.meld-examples{--card-width:2.5rem;gap:.5rem .7rem}.hand-banner{justify-content:flex-start}}
