@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Continental Scorecard</title>
 <link rel="stylesheet" href="style.css?v=18">
-<script defer src="scan.js?v=2"></script>
+<script defer src="scan.js?v=3"></script>
 <script defer src="app.js?v=13"></script>
 <script defer src="shared-config.js"></script>
 <script defer src="shared.js?v=18"></script>
@@ -177,6 +177,8 @@
 <label for="scan-cards" data-es="Revisa las cartas de izquierda a derecha">Review cards from left to right</label>
 <p class="hint" data-es="Corrige las cartas o añade las que falten. AR = as rojo (15), AB = as negro (20).">Correct any card or add missing ones. AR = red ace (15), AB = black ace (20).</p>
 <input type="text" id="scan-cards" autocomplete="off" spellcheck="false">
+<label for="scan-expected" data-es="¿Cuántas cartas tienes? (comprobación opcional)">How many cards are you holding? (optional check)</label>
+<input id="scan-expected" type="number" min="1" step="1" inputmode="numeric">
 <p id="scan-total" aria-live="polite"></p>
 <button type="button" id="scan-apply" data-es="Usar estos puntos">Use these points</button>
 </section>

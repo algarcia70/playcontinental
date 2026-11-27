@@ -333,7 +333,10 @@ const ContinentalScanner = (() => {
             sums[c * stride + a]) /
           ((b - a) * (d - c));
         const i = y * w + x;
-        mask[i] = data[4 * i + 1] < mean * 0.67 && data[4 * i + 1] < 145;
+        const green = data[4 * i + 1],
+          isRed = data[4 * i] > green * 1.18 + 8;
+        mask[i] =
+          green < mean * (isRed ? 0.77 : 0.67) && green < (isRed ? 163 : 145);
       }
     const blobs = [],
       queue = new Int32Array(mask.length);
@@ -388,7 +391,7 @@ const ContinentalScanner = (() => {
         width,
         cx: (left + right) / 2,
         cy: (top + bottom) / 2,
-        red: red > count * 0.55,
+        red: red > count * 0.2,
         density: count / (height * width),
         pixels: queue.slice(0, count),
       });
@@ -454,13 +457,14 @@ const ContinentalScanner = (() => {
       bottom,
       cx,
       cy,
+      paired: parts.length === 2,
       rank: best > 0.32 ? "?" : rank,
       error: best,
       angle,
       height: bottom - top + 1,
     };
   }
-  function recognizeFan(data, w, h) {
+  function fanCandidates(data, w, h) {
     const blobs = fanBlobs(data, w, h);
     const candidates = [];
     for (const suit of blobs) {
@@ -476,8 +480,8 @@ const ContinentalScanner = (() => {
           p.red === suit.red &&
           p.height >= suit.height * 1.1 &&
           p.height <= suit.height * 2.2 &&
-          p.width <= p.height * 1.15 &&
-          Math.abs(p.cx - suit.cx) < p.height * 1.1 &&
+          p.width <= p.height * 1.65 &&
+          Math.abs(p.cx - suit.cx) < p.height * 1.4 &&
           suit.cy - p.cy > p.height * 0.65 &&
           suit.cy - p.cy < p.height * 1.85,
       );
@@ -487,15 +491,104 @@ const ContinentalScanner = (() => {
           (q) =>
             q !== p &&
             q.cx < p.cx &&
-            q.width < q.height * 0.78 &&
-            Math.abs(q.cy - p.cy) < p.height * 0.45 &&
+            q.width < q.height * 1.14 &&
+            Math.abs(q.cy - p.cy) < p.height * 0.64 &&
             Math.abs(q.height - p.height) < p.height * 0.45 &&
             p.cx - q.cx < p.height * 0.85,
         );
         const read = matchFanRank(neighbor ? [neighbor, p] : [p], suit, w);
-        if (!read || read.error > 0.395 || Math.abs(read.angle) > 1.0) continue;
+        if (!read || read.error > 0.395 || Math.abs(read.angle) > 1.22)
+          continue;
         candidates.push({ ...read, suit });
       }
+    }
+    return candidates;
+  }
+
+  function recognizeFan(photo) {
+    const candidates = [];
+    // Deskew in both directions so tilted, overlapping corner indices can be
+    // segmented while upright. Map every hypothesis back into photo space.
+    for (const rotation of [0, 0.5, -0.5]) {
+      const scale = Math.min(
+        rotation === 0 ? 1 : 1.4,
+        840 / Math.max(photo.width, photo.height),
+      );
+      const cos = Math.cos(rotation),
+        sin = Math.sin(rotation);
+      const frame = canvas(
+        Math.ceil(scale * (photo.width * cos + photo.height * Math.abs(sin))),
+        Math.ceil(scale * (photo.height * cos + photo.width * Math.abs(sin))),
+      );
+      const ctx = frame.getContext("2d", { willReadFrequently: true });
+      ctx.fillStyle = "#bbb";
+      ctx.fillRect(0, 0, frame.width, frame.height);
+      ctx.translate(frame.width / 2, frame.height / 2);
+      ctx.rotate(rotation);
+      ctx.scale(scale, scale);
+      ctx.drawImage(photo, -photo.width / 2, -photo.height / 2);
+      const toOriginal = (x, y) => {
+        const dx = (x - frame.width / 2) / scale,
+          dy = (y - frame.height / 2) / scale;
+        return {
+          x: dx * cos + dy * sin + photo.width / 2,
+          y: dy * cos - dx * sin + photo.height / 2,
+        };
+      };
+      for (const candidate of fanCandidates(
+        ctx.getImageData(0, 0, frame.width, frame.height).data,
+        frame.width,
+        frame.height,
+      )) {
+        const center = toOriginal(candidate.cx, candidate.cy);
+        const suit = toOriginal(candidate.suit.cx, candidate.suit.cy);
+        // Estimate character size along the index axis, independent of tilt.
+        const size = Math.hypot(suit.x - center.x, suit.y - center.y) * 0.85;
+        const angle = candidate.angle + rotation;
+        if (Math.abs(angle) > 1.3) continue;
+        const corners = [
+          [candidate.left, candidate.top],
+          [candidate.right, candidate.top],
+          [candidate.left, candidate.bottom],
+          [candidate.right, candidate.bottom],
+        ].map(([x, y]) => toOriginal(x, y));
+        candidates.push({
+          ...candidate,
+          cx: center.x,
+          cy: center.y,
+          angle,
+          height: size,
+          left: Math.min(...corners.map((v) => v.x)),
+          right: Math.max(...corners.map((v) => v.x)),
+          top: Math.min(...corners.map((v) => v.y)),
+          bottom: Math.max(...corners.map((v) => v.y)),
+          pass: rotation,
+        });
+      }
+    }
+    // When both digits were independently segmented, a second pass can see
+    // just the leaning stem of the 1 and call it a 7. Keep the complete index.
+    const tens = candidates.filter((c) => c.paired && c.rank === "10");
+    const singles = candidates.filter(
+      (c) =>
+        !c.paired &&
+        ["7", "J", "?"].includes(c.rank) &&
+        tens.some((t) => Math.hypot(t.cx - c.cx, t.cy - c.cy) < t.height * 0.5),
+    );
+    const partial = new Set(singles);
+    for (let i = candidates.length - 1; i >= 0; i--)
+      if (partial.has(candidates[i])) candidates.splice(i, 1);
+    for (const c of candidates) {
+      const agrees = new Set(
+        candidates
+          .filter(
+            (q) =>
+              q.rank === c.rank &&
+              Math.hypot(q.cx - c.cx, q.cy - c.cy) < c.height * 0.48,
+          )
+          .map((q) => q.pass),
+      );
+      c.error += 0.11 * (3 - agrees.size);
     }
     // Choose a left-to-right arc of similarly sized indices. This excludes
     // printed artwork, inverted bottom corners, and lettering in the room.
@@ -511,11 +604,12 @@ const ContinentalScanner = (() => {
         if (
           prev.suit === c.suit ||
           dx < size * 0.82 ||
-          dx > size * 5.5 ||
-          Math.abs(dy) > size * 2.1 ||
+          dx > size * 5.8 ||
+          Math.abs(dy) > size * 2.9 ||
           c.height / prev.height < 0.63 ||
           c.height / prev.height > 1.6 ||
-          Math.abs(prev.angle - c.angle) > 0.85
+          c.angle - prev.angle > 0.42 ||
+          prev.angle - c.angle > 0.95
         )
           continue;
         const slope = dy / dx,
@@ -595,23 +689,7 @@ const ContinentalScanner = (() => {
       f.drawImage(photo, -box.cx, -box.cy);
       cards.push({ ...box, rank: readCorner(face) });
     }
-    // Bound the work on full-resolution camera frames.
-    const scale = Math.min(1, 960 / Math.max(w, h));
-    let fan;
-    if (scale === 1) fan = recognizeFan(data, w, h);
-    else {
-      const thumb = canvas(Math.round(w * scale), Math.round(h * scale)),
-        t = thumb.getContext("2d");
-      t.drawImage(photo, 0, 0, thumb.width, thumb.height);
-      fan = recognizeFan(
-        t.getImageData(0, 0, thumb.width, thumb.height).data,
-        thumb.width,
-        thumb.height,
-      );
-      for (const card of fan)
-        for (const key of ["left", "right", "top", "bottom", "cx", "cy"])
-          card[key] /= scale;
-    }
+    const fan = recognizeFan(photo);
     if (
       fan.length >= 2 &&
       fan.length > cards.filter((c) => c.rank !== "?").length
@@ -669,6 +747,18 @@ function openCardScanner(input, stillCurrent) {
     const text = cards.value.toUpperCase().trim();
     const tokens = text ? text.split(/[\s,;]+/) : [];
     const points = ContinentalScanner.points(tokens);
+    const expected = byId("scan-expected");
+    if (
+      expected.validity.badInput ||
+      (expected.value !== "" && expected.valueAsNumber !== tokens.length)
+    ) {
+      apply.disabled = true;
+      byId("scan-total").textContent = tr(
+        `Review the card list. It contains ${tokens.length} cards. Correct the list or retake the photo.`,
+        `Revisa la lista. Contiene ${tokens.length} cartas. Corrige la lista o toma otra foto.`,
+      );
+      return null;
+    }
     apply.disabled = points === null;
     byId("scan-total").textContent =
       points === null
@@ -732,6 +822,8 @@ function openCardScanner(input, stillCurrent) {
     image.hidden = review.hidden = true;
     cards.value = file.value = status.textContent = "";
   }
+  byId("scan-expected").value = "";
+  byId("scan-expected").oninput = calculate;
   reset();
   dialog.showModal();
   byId("scan-camera").onclick = async () => {
