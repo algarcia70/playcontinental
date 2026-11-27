@@ -102,4 +102,6 @@ summary{cursor:pointer;color:var(--green);font-weight:700;padding:.35rem 0}
 
 .match-actions{border-top:1px solid var(--line);margin-top:1rem;padding-top:.75rem}
 .match-actions button{width:100%}
-.match-actions:has(button[hidden]){display:none}
+.match-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.65rem}
+main:has(#shared-room:not([hidden])) :is(#setup,#entry,#board){display:none}
+.match-actions #shared-rematch{margin:0}

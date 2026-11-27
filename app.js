@@ -324,15 +324,18 @@ byId("scores").onsubmit = event => {
   }
 };
 byId("cancel").onclick = () => { editing = null; status(""); render(); };
-byId("reset").onclick = () => {
+function restartSolo(samePlayers) {
   if (!confirm(tr("Start a new match? Download this scorecard first if you want to keep it.", "¿Iniciar una partida nueva? Descarga el marcador primero si quieres conservarlo."))) return;
-  if (persist(null)) {
+  if (persist(samePlayers ? { names: match.names, rounds: [] } : null)) {
+    byId("names").value = "";
     editing = null;
     status("");
     render();
-    byId("names").focus();
+    byId(samePlayers ? "hand" : "names").focus();
   }
-};
+}
+byId("solo-rematch").onclick = () => restartSolo(true);
+byId("reset").onclick = () => restartSolo(false);
 
 function spreadsheet({ names, rounds }) {
   const rows = [

@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Continental Scorecard</title>
-<link rel="stylesheet" href="style.css?v=15">
-<script defer src="app.js?v=9"></script>
+<link rel="stylesheet" href="style.css?v=16">
+<script defer src="app.js?v=10"></script>
 <script defer src="shared-config.js"></script>
-<script defer src="shared.js?v=15"></script>
+<script defer src="shared.js?v=16"></script>
 </head>
 <body>
 <main>
@@ -102,7 +102,8 @@
 <h3 data-es="Marcador compartido">Shared scorecard</h3>
 <p id="shared-result"></p>
 <div class="table-wrap" tabindex="0" aria-label="Shared scores" data-es-label="Puntos compartidos"><table id="shared-table"></table></div>
-<div class="match-actions"><button id="shared-rematch" type="button">Start a new match</button></div>
+<div class="match-actions"><button id="shared-rematch" type="button" data-es="Nueva partida con los mismos jugadores">New match with same players</button>
+<button id="shared-new-players" type="button" class="secondary" data-es="Nueva partida con jugadores nuevos">New match with new players</button></div>
 </div>
 <p id="shared-status" role="status"></p>
 </section>
@@ -151,7 +152,9 @@
 <p id="result"></p>
 <div class="table-wrap" tabindex="0" aria-label="Scores for all eight hands" data-es-label="Puntos de las ocho manos"><table id="table"></table></div>
 <p class="hint" data-es="— Ganador de la mano · XX Ganador por doublette">— Hand winner · XX Doublette winner</p>
-<div class="actions"><button class="secondary" id="download" data-es="Descargar marcador (CSV)">Download spreadsheet (CSV)</button><button class="secondary" id="reset" data-es="Nueva partida">New match</button></div>
+<div class="actions"><button class="secondary" id="download" data-es="Descargar marcador (CSV)">Download spreadsheet (CSV)</button></div>
+<div class="match-actions"><button id="solo-rematch" type="button" data-es="Nueva partida con los mismos jugadores">New match with same players</button>
+<button id="reset" type="button" class="secondary" data-es="Nueva partida con jugadores nuevos">New match with new players</button></div>
 <p class="hint" data-es="La partida se guarda en este navegador.">This match is saved in this browser.</p>
 </section>
 </main>

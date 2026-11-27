@@ -24,6 +24,7 @@
   let localDeadline = null;
   let countdownTimer;
   let active = false;
+  let freshSetup = false;
   let submitting = false;
   let timer;
   const invite = new URL(location.href).searchParams.get("join");
@@ -104,8 +105,9 @@
   function showRoom() {
     byId("shared-start").hidden = active;
     byId("shared-room").hidden = !active;
-    if (!active || !room) return;
+    if (!active && !freshSetup) return;
     byId("setup").hidden = byId("entry").hidden = byId("board").hidden = true;
+    if (!room) return;
     byId("shared-room-code").textContent = room.code;
     byId("shared-players").replaceChildren(...room.names.map((name, index) => {
       const you = index === room.player ? tr(" (you)", " (tú)") : "";
@@ -115,9 +117,6 @@
     const hand = room.rounds.length;
     const completed = hand === handNames().length;
     const playing = !completed && !isLocked();
-    rematch.textContent = completed
-      ? tr("Start a new match with the same players", "Nueva partida con los mismos jugadores")
-      : tr("End match and start a new one", "Terminar partida y empezar otra");
     updateJoinTimer();
     const roomReady = room.names.length === 3;
     form.hidden = !playing;
@@ -220,6 +219,7 @@
       url.searchParams.delete("join");
       history.replaceState(null, "", url);
       active = true;
+      freshSetup = false;
       receive(data);
       timer = setTimeout(poll, 4000);
     } catch (error) {
@@ -285,6 +285,18 @@
     } finally {
       discard.disabled = false;
     }
+  };
+  byId("shared-new-players").onclick = () => {
+    if (!active || !room) return;
+    if (!confirm(tr("Leave this room and set up a match with new players?", "¿Salir de esta sala y preparar una partida con jugadores nuevos?"))) return;
+    freshSetup = true;
+    leave(true);
+    connect.reset();
+    byId("shared-code").value = "";
+    byId("shared-name").value = "";
+    byId("shared-players").replaceChildren();
+    statusNode.textContent = tr("Enter your name and leave the code blank to create a fresh room.", "Escribe tu nombre y deja el código vacío para crear una sala nueva.");
+    byId("shared-name").focus();
   };
   rematch.onclick = async () => {
     if (!active || !room || rematch.disabled || isLocked()) return;
