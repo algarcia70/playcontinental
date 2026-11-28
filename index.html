@@ -10,9 +10,9 @@ const routeQuery = new URLSearchParams(location.search);
 const page = routeQuery.has("watch") ? "watch" : routeQuery.has("join") ? "shared" : routeQuery.get("tools");
 document.documentElement.dataset.page = ["menu","single","shared","watch"].includes(page) ? page : "home";
 </script>
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 <script defer src="scan.js?v=4"></script>
-<script defer src="table-tools.js?v=2"></script>
+<script defer src="table-tools.js?v=3"></script>
 <script defer src="app.js?v=17"></script>
 <script defer src="shared-config.js"></script>
 <script defer src="shared.js?v=21"></script>

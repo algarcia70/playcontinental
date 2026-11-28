@@ -170,3 +170,28 @@ main:has(#shared-room:not([hidden])) :is(#setup,#entry,#board){display:none}
   line-height: 1.3;
   white-space: nowrap;
 }
+
+[data-page=watch] main { width: calc(100% - clamp(.5rem, 2vw, 2rem)); }
+#monitor-screen { padding: clamp(.3rem, 1.5vw, 1.5rem); }
+#monitor-board .table-wrap { container-type: inline-size; }
+#monitor-table {
+  --hand-width: 10em;
+  min-width: 0;
+  width: 100%;
+}
+#monitor-table col:first-child { width: var(--hand-width); }
+#monitor-table .player-column { width: auto; }
+#monitor-table :is(td, th) { padding-inline: clamp(1px, .45vw, .55rem); }
+#monitor-table thead th span { display: inline-block; white-space: nowrap; vertical-align: middle; }
+#monitor-table thead .upright-column {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: clamp(.8rem, 1.6vw, 1rem);
+}
+@media (max-width: 600px) {
+  #monitor-table { font-size: clamp(.74rem, 3vw, 1rem); }
+  #monitor-table td {
+    font-size: min(1em, calc((100cqw - 10em) / var(--players) / (var(--digits, 1) + 1) * 1.45));
+    white-space: nowrap;
+  }
+}

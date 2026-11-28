@@ -233,6 +233,31 @@ window.addEventListener("DOMContentLoaded", () => {
   input.value = (new URL(location.href).searchParams.get("watch") || "")
     .trim()
     .toUpperCase();
+  const scorecard = byId("monitor-table");
+  function fitPlayerNames() {
+    const headers = Array.from(scorecard.querySelectorAll("thead th:not(:first-child)"));
+    for (const cell of headers) {
+      const name = cell.firstElementChild;
+      if (!name) continue;
+      name.classList.remove("upright-column");
+      name.style.fontSize = "";
+      const style = getComputedStyle(cell);
+      const available = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const size = parseFloat(style.fontSize);
+      const width = name.getBoundingClientRect().width;
+      if (width <= available || available <= 0) continue;
+      const fitted = Math.floor(size * available / width);
+      if (fitted >= 12) name.style.fontSize = fitted + "px";
+      else name.classList.add("upright-column");
+    }
+  }
+  let monitorWidth = 0;
+  new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width !== monitorWidth) {
+      monitorWidth = entry.contentRect.width;
+      fitPlayerNames();
+    }
+  }).observe(scorecard.parentElement);
   let table = null;
   function paint() {
     if (!table) return;
@@ -245,7 +270,14 @@ window.addEventListener("DOMContentLoaded", () => {
         "Marcador final",
       );
     byId("monitor-turn").textContent = dealText(table, hand);
-    renderScorecard(table, byId("monitor-table"), byId("monitor-result"));
+    renderScorecard(table, scorecard, byId("monitor-result"));
+    for (const cell of scorecard.querySelectorAll("thead th:not(:first-child)")) {
+      cell.replaceChildren(element("span", cell.textContent));
+    }
+    for (const cell of scorecard.querySelectorAll("td")) {
+      cell.style.setProperty("--digits", Math.max(1, cell.textContent.length));
+    }
+    fitPlayerNames();
   }
   window.addEventListener("continental-language", paint);
   form.onsubmit = (e) => {
