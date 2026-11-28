@@ -43,8 +43,10 @@ try {
 
 function persist(next) {
   try {
+    if(next?.displayKey) next={...next,displayRevision:Math.max(Date.now(),(next.displayRevision||0)+1)};
     localStorage.setItem(storageKey, JSON.stringify(next));
     match = next;
+    window.dispatchEvent(new Event("continental-saved"));
     return true;
   } catch {
     status(tr("This browser could not save the match. Your entries are still on screen.", "No se pudo guardar la partida. Los datos que ingresaste siguen en pantalla."));
@@ -258,6 +260,7 @@ function render(draft) {
   byId("board").hidden = !match;
   byId("entry").hidden = !match || (match.rounds.length === handNames().length && editing === null);
   if (!match) return;
+  if(document.documentElement.dataset.page==="single") renderSingleTable(match);
   const { names, rounds } = match;
   const totals = renderScorecard(match, byId("table"), byId("result"), index => {
     editing = index;
@@ -267,6 +270,7 @@ function render(draft) {
   if (byId("entry").hidden) return;
   const index = editing ?? rounds.length;
   showHandTitle(byId("hand"), index);
+  byId("single-turn").textContent=dealText(match,index);
   byId("dictation").value = draft?.transcript ?? "";
   const round = rounds[index];
   handWinner = draft ? draft.winner : round?.winner ?? null;
@@ -377,7 +381,7 @@ byId("scores").onsubmit = event => {
 byId("cancel").onclick = () => { editing = null; status(""); render(); };
 function restartSolo(samePlayers) {
   if (!confirm(tr("Start a new match? Download this scorecard first if you want to keep it.", "¿Iniciar una partida nueva? Descarga el marcador primero si quieres conservarlo."))) return;
-  if (persist(samePlayers ? { names: match.names, rounds: [] } : null)) {
+  if (persist(samePlayers ? { ...match, order: nextMatchOrder(match), rounds: [] } : null)) {
     byId("names").value = "";
     editing = null;
     status("");

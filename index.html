@@ -5,11 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Continental Scorecard</title>
-<link rel="stylesheet" href="style.css?v=19">
+<script>
+const routeQuery = new URLSearchParams(location.search);
+const page = routeQuery.has("watch") ? "watch" : routeQuery.has("join") ? "shared" : routeQuery.get("tools");
+document.documentElement.dataset.page = ["menu","single","shared","watch"].includes(page) ? page : "home";
+</script>
+<link rel="stylesheet" href="style.css?v=20">
 <script defer src="scan.js?v=4"></script>
-<script defer src="app.js?v=14"></script>
+<script defer src="table-tools.js?v=1"></script>
+<script defer src="app.js?v=15"></script>
 <script defer src="shared-config.js"></script>
-<script defer src="shared.js?v=19"></script>
+<script defer src="shared.js?v=20"></script>
 </head>
 <body>
 <main>
@@ -17,13 +23,13 @@
   <button id="site-en" type="button" lang="en" aria-pressed="true">English</button>
   <button id="site-es" type="button" lang="es" aria-pressed="false">Español</button>
 </nav>
-<header class="hero">
+<div id="landing"><header class="hero">
 <div class="hero-copy"><h1>Continental</h1><p data-es="Ocho manos. Gana quien tenga menos puntos.">Eight hands. Lowest score wins.</p></div>
 <div class="card-fan" id="hero-cards" aria-hidden="true"></div>
 </header>
 <section class="rules" aria-labelledby="rules-title">
 <h2 id="rules-title" data-es="Cómo jugar">How to play</h2>
-<p data-es="El Continental se juega en ocho manos. Forma la combinación indicada en cada mano y deshazte de todas tus cartas. Gana quien sume menos puntos.">Continental is played over eight hands. Build the combination shown for each hand, then get rid of all your cards. The lowest total score wins the match.</p>
+<p data-es="El Continental es un juego de la familia del rummy para tres a ocho personas. Cada una de las ocho manos pide una combinación distinta de tríos y escaleras. Un descarte que otro deja pasar puede completar tu mano, pero tomarlo cuesta una carta más. Cierra primero y deja que los demás cuenten sus puntos. Gana quien sume menos.">Continental is a family rummy game for three to eight players. Each of the eight hands asks for a different mix of sets and straights. A discard someone else passes up might finish your hand, but taking it costs you another card. Go out first and leave your opponents counting points. The lowest total wins.</p>
 <div class="melds">
   <div><div id="rule-trio" class="card-group" aria-hidden="true"></div><strong data-es="Trío">Three of a kind</strong><p data-es="Tres o más cartas del mismo valor.">Three or more cards of the same rank.</p></div>
   <div><div id="rule-run" class="card-group" aria-hidden="true"></div><strong data-es="Escalera">Straight</strong><p data-es="Cuatro o más cartas consecutivas del mismo palo.">Four or more consecutive cards in the same suit.</p></div>
@@ -55,10 +61,23 @@
 </details>
 <details id="hand-guide"><summary data-es="Ver las ocho manos">See all eight hands</summary><ol id="hand-list"></ol></details>
 </section>
+<div class="home-actions"><a class="action-link" href="?tools=menu" data-es="Herramientas de mesa">Manual game tools</a><button disabled data-es="Juego en línea · Próximamente">Online game · Coming later</button></div>
+</div>
+<nav id="tools-nav"><a href="./" data-es="Inicio">Home</a> · <a href="?tools=menu" data-es="Herramientas de mesa">Manual game tools</a></nav>
+<section id="tool-menu"><h1 data-es="Herramientas de mesa">Manual game tools</h1>
+<p data-es="Jueguen con su baraja y elijan cómo anotar los puntos.">Play with your own cards and choose how to keep score.</p>
+<a class="tool-choice" href="?tools=single"><strong data-es="Un anotador">One scorekeeper</strong><span data-es="Anota toda la mesa en un dispositivo.">Score the whole table on one device.</span></a>
+<a class="tool-choice" href="?tools=shared"><strong data-es="Marcador compartido">Shared scorecard</strong><span data-es="Cada jugador anota su mano desde su teléfono.">Each player enters their hand on their own phone.</span></a>
+<a class="tool-choice" href="?watch="><strong data-es="Monitor del marcador">Scorecard monitor</strong><span data-es="Muestra la mano, los turnos y los puntos en otra pantalla.">Show the hand, turn order and scores on a separate screen.</span></a>
+</section>
+<section id="monitor-screen"><h1 data-es="Monitor del marcador">Scorecard monitor</h1>
+<form id="monitor-connect"><label for="monitor-id" data-es="Código del monitor">Monitor code</label><input id="monitor-id" required autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-es="Ver mesa">Watch table</button></form>
+<p id="monitor-status" role="status"></p><div id="monitor-board" hidden><h2 class="hand-banner" id="monitor-hand"></h2><p class="deal-line" id="monitor-turn"></p><p id="monitor-result"></p><div class="table-wrap"><table id="monitor-table"></table></div></div></section>
+<div id="shared-tools">
 <section id="shared" hidden>
 <h2 data-es="Partida compartida">Shared match</h2>
 <div id="shared-start">
-<p data-es="Cada jugador usa su propio teléfono e introduce sus propios puntos.">Each player uses their own phone and enters their own score.</p>
+<p data-es="Cada jugador anota sus puntos. Únanse en sentido horario empezando por quien reparte primero, o ajusten el orden con el anfitrión cuando estén todos.">Each player enters their own score. Join clockwise starting with the first dealer, or have the host set the seating order once everyone joins.</p>
 <form id="shared-connect">
 <label for="shared-name" data-es="Tu nombre">Your name</label>
 <input id="shared-name" required maxlength="40" autocomplete="given-name">
@@ -77,10 +96,13 @@
 <div class="actions"><button id="shared-copy" type="button" class="secondary" data-es="Copiar invitación">Copy invite link</button><button id="shared-leave" type="button" class="secondary" data-es="Volver al marcador individual">Back to single-device scoring</button></div>
 
 <button id="shared-discard" type="button" class="secondary" hidden data-es="Descartar y empezar de nuevo">Discard and start over</button>
-<ul id="shared-players"></ul>
+<ul id="shared-players"></ul><details class="table-options"><summary data-es="Orden de la mesa y monitor">Seating &amp; monitor</summary>
+<div id="shared-seating"></div>
+<button type="button" class="secondary" id="shared-display" data-es="Conectar monitor del marcador">Connect a scorecard monitor</button>
+<div id="shared-link"></div></details>
 <form id="shared-submit" class="shared-score-form" hidden>
 <h3 id="shared-hand" class="hand-banner"></h3>
-<div class="shared-score-body">
+<div class="shared-score-body"><p id="shared-turn" class="deal-line"></p>
 <h3 data-es="Anota tu resultado">Enter your score</h3>
 <p id="shared-lobby" class="hint" role="status"></p>
 <div class="shared-score-row">
@@ -109,18 +131,18 @@
 </div>
 <p id="shared-status" role="status"></p>
 </section>
-<section id="setup">
+</div><div id="single-tools"><section id="setup">
 <h2 data-es="Iniciar una partida">Start a match</h2>
 <form id="start">
 <label for="names" data-es="Jugadores">Players</label>
-<p class="hint" id="names-hint" data-es="Escribe los nombres separados por comas o saltos de línea.">Enter names separated by commas or new lines.</p>
+<p class="hint" id="names-hint" data-es="Escribe los nombres separados por comas en sentido horario, empezando por quien reparte primero. La siguiente persona empieza la mano.">Enter names separated by commas in clockwise order, starting with the first dealer. The next player clockwise takes the first turn.</p>
 <textarea id="names" rows="3" placeholder="Ben, Al, and Margie" data-es-placeholder="Ben, Al y Margie" aria-describedby="names-hint" required></textarea>
 <button data-es="Iniciar partida">Start match</button>
 </form>
 </section>
 <section id="entry" hidden>
 <h2 id="hand" class="hand-banner" tabindex="-1"></h2>
-<form id="scores">
+<p class="deal-line" id="single-turn"></p><form id="scores">
 <p class="hint" id="winner-help" data-es="Toca la marca del ganador una vez para una victoria simple, dos veces para una victoria doble y tres veces para quitarla.">Tap the winner mark once for a single win, twice for a double win, or a third time to clear it.</p>
 <div class="point point-heading" aria-hidden="true"><span data-es="Jugador">Player</span><span data-es="Puntos de la mano">Hand score</span><span data-es="Total">Total</span><span data-es="Ganó">Won</span></div>
 <div id="points"></div>
@@ -151,7 +173,10 @@
 <p id="status" role="status"></p>
 <section id="board" hidden>
 <h2 data-es="Marcador">Scorecard</h2>
-<p id="result"></p>
+<details class="table-options"><summary data-es="Orden de la mesa y monitor">Seating &amp; monitor</summary>
+<div id="single-seating"></div>
+<button type="button" class="secondary" id="single-display" data-es="Conectar monitor del marcador">Connect a scorecard monitor</button>
+<div id="single-link"></div></details><p id="result"></p>
 <div class="table-wrap" tabindex="0" aria-label="Scores for all eight hands" data-es-label="Puntos de las ocho manos"><table id="table"></table></div>
 <p class="hint" data-es="— Ganador de la mano · XX Ganador por doublette">— Hand winner · XX Double Win</p>
 <div class="actions"><button class="secondary" id="download" data-es="Descargar marcador (CSV)">Download spreadsheet (CSV)</button></div>
@@ -159,7 +184,7 @@
 <button id="reset" type="button" class="secondary" data-es="Nueva partida con jugadores nuevos">New match with new players</button></div>
 <p class="hint" data-es="La partida se guarda en este navegador.">This match is saved in this browser.</p>
 </section>
-</main>
+</div></main>
 <dialog id="scan-dialog" aria-labelledby="scan-title">
 <h2 id="scan-title" data-es="Conteo automático">Auto Count</h2>
 <p data-es="Sostén las cartas en abanico. Deja visibles el valor y el palo de cada esquina superior y acerca la cámara para que se lean con claridad.">Hold your cards in a fan. Show the rank and suit in each top corner and bring the camera close enough to read them.</p>

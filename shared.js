@@ -2,7 +2,7 @@
 
 (() => {
   const base = window.CONTINENTAL_SHARED_API;
-  if (!base) return;
+  if (!base || document.documentElement.dataset.page!=="shared") return;
   const sessionKey = "continental-shared-session";
   const panel = byId("shared");
   const connect = byId("shared-connect");
@@ -126,6 +126,11 @@
       const progress = room.submitted[index] ? tr(" — submitted", " — enviado") : "";
       return element("li", name + you + progress);
     }));
+    renderSharedTable(room, async order=>{
+      const current=session;
+      const data=await request("/seating",{...current,order,matchNumber:room.matchNumber??1});
+      if(active && current===session)receive(data);
+    },async()=> (await request("/monitor-link",session)).code);
     const hand = room.rounds.length;
     const completed = hand === handNames().length;
     const playing = !completed && !isLocked();
@@ -134,6 +139,7 @@
     form.hidden = !playing;
     if (playing) {
       showHandTitle(byId("shared-hand"), hand);
+      byId("shared-turn").textContent=dealText(room,hand);
       const handKey = `${room.matchNumber ?? 1}:${hand}`;
       if (presentedHand !== handKey) {
         presentedHand = handKey;
@@ -232,6 +238,7 @@
       try { localStorage.setItem(sessionKey, JSON.stringify(session)); } catch {}
       const url = new URL(location.href);
       url.searchParams.delete("join");
+      url.searchParams.set("tools","shared");
       history.replaceState(null, "", url);
       active = true;
       freshSetup = false;
@@ -339,6 +346,7 @@
     byId("shared-code").value = room?.code ?? "";
     byId("shared-name").value = room?.names[room.player] ?? "";
     leave(false);
+    location.assign("?tools=single");
   };
   window.addEventListener("continental-language", showRoom);
   panel.hidden = false;

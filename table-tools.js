@@ -1,0 +1,303 @@
+"use strict";
+function clockwise(table) {
+  return table.order ?? table.names.map((_, i) => i);
+}
+function nextMatchOrder(table) {
+  const order = clockwise(table);
+  const shift =
+    (table.rounds.length + (table.rounds.length < 8 ? 1 : 0)) % order.length;
+  return order.slice(shift).concat(order.slice(0, shift));
+}
+function dealText(table, hand) {
+  if (table.locked)
+    return tr(
+      "Room closed before all seats were filled.",
+      "La sala cerró antes de que llegaran todos.",
+    );
+  if (table.names.length < (table.capacity ?? table.names.length))
+    return tr(
+      "Waiting for the table to fill.",
+      "Esperando a los demás jugadores.",
+    );
+  if (hand >= 8) return tr("Match complete", "Partida terminada");
+  const order = clockwise(table);
+  const dealer = table.names[order[hand % order.length]];
+  const first = table.names[order[(hand + 1) % order.length]];
+  return tr(
+    `Dealer · ${dealer}   |   Plays first · ${first}`,
+    `Reparte · ${dealer}   |   Empieza · ${first}`,
+  );
+}
+async function tableRequest(path, payload) {
+  const response = await fetch(window.CONTINENTAL_SHARED_API + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw Error(String(response.status));
+  return response.json();
+}
+function seatingControls(prefix, table, save) {
+  const node = byId(prefix + "-seating");
+  const fingerprint = JSON.stringify([
+    siteLanguage,
+    table.names,
+    clockwise(table),
+    table.matchNumber,
+    table.player,
+    table.capacity,
+  ]);
+  if (node.dataset.state === fingerprint) return;
+  node.dataset.state = fingerprint;
+  node.replaceChildren();
+  if (table.names.length < (table.capacity ?? 0)) {
+    node.append(
+      element(
+        "p",
+        tr(
+          "Seating is available when everyone joins.",
+          "El orden estará disponible cuando estén todos.",
+        ),
+      ),
+    );
+    return;
+  }
+  const order = clockwise(table);
+  node.append(
+    element(
+      "p",
+      tr(
+        "Clockwise from the first dealer",
+        "En sentido horario desde quien reparte primero",
+      ) +
+        " · " +
+        order.map((i) => table.names[i]).join(" → "),
+    ),
+  );
+  if (!save) return;
+  const editor = element("details");
+  editor.append(
+    element("summary", tr("Change seating order", "Cambiar el orden")),
+  );
+  const form = element("form");
+  const selects = order.map((seat, i) => {
+    const label = element(
+      "label",
+      i === 0
+        ? tr("First dealer", "Reparte primero")
+        : tr(`Seat ${i + 1} clockwise`, `Lugar ${i + 1} en sentido horario`),
+    );
+    const select = element("select");
+    table.names.forEach((name, index) =>
+      select.add(new Option(name, String(index))),
+    );
+    select.value = String(seat);
+    label.append(select);
+    form.append(label);
+    return select;
+  });
+  let draft = order.slice();
+  selects.forEach(
+    (select, position) =>
+      (select.onchange = () => {
+        const other = draft.indexOf(Number(select.value));
+        [draft[position], draft[other]] = [draft[other], draft[position]];
+        selects.forEach((s, i) => (s.value = String(draft[i])));
+      }),
+  );
+  const button = element("button", tr("Save seating order", "Guardar orden"));
+  button.className = "secondary";
+  const note = element("span");
+  note.setAttribute("role", "status");
+  form.append(button, note);
+  editor.append(form);
+  node.append(editor);
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    try {
+      await save(draft);
+      const current = node.querySelector("[role=status]");
+      if (current) current.textContent = tr("Order saved.", "Orden guardado.");
+    } catch {
+      note.textContent = tr(
+        "Could not save the order. Try again.",
+        "No se pudo guardar el orden. Inténtalo de nuevo.",
+      );
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+function monitorButton(prefix, getCode, tableId) {
+  const button = byId(prefix + "-display"),
+    box = byId(prefix + "-link");
+  if (box.dataset.table !== tableId) {
+    box.replaceChildren();
+    box.dataset.table = tableId;
+  }
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      const code = await getCode();
+      if (box.dataset.table !== tableId) return;
+      const url = new URL(location.pathname, location.origin);
+      url.searchParams.set("watch", code);
+      const title = element(
+        "p",
+        tr(
+          "On the other device, open Manual game tools → Scorecard monitor and enter this code.",
+          "En el otro dispositivo, abre Herramientas de mesa → Monitor del marcador e introduce este código.",
+        ),
+      );
+      const output = element("strong", code);
+      output.className = "monitor-code";
+      const link = element("a", tr("Open monitor", "Abrir monitor"));
+      link.href = url.href;
+      link.target = "_blank";
+      link.rel = "noopener";
+      const copy = element(
+        "button",
+        tr("Copy monitor link", "Copiar enlace del monitor"),
+      );
+      copy.type = "button";
+      copy.className = "secondary";
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(url.href);
+          copy.textContent = tr("Copied", "Copiado");
+        } catch {
+          link.focus();
+        }
+      };
+      box.replaceChildren(title, output, link, copy);
+    } catch {
+      box.textContent = tr(
+        "Could not connect the monitor. Try again.",
+        "No se pudo conectar el monitor. Inténtalo de nuevo.",
+      );
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+function renderSharedTable(table, save, code) {
+  seatingControls("shared", table, table.player === 0 ? save : null);
+  monitorButton("shared", code, table.code);
+}
+let lastPublished = "",
+  retryDisplay;
+async function publishSingle(table) {
+  const key = table.displayKey,
+    revision = table.displayRevision;
+  const data = await tableRequest("/display", {
+    key,
+    revision,
+    snapshot: {
+      names: table.names,
+      order: clockwise(table),
+      rounds: table.rounds,
+    },
+  });
+  if (match?.displayKey === key && match.displayRevision === revision)
+    lastPublished = key + revision;
+  return data.code;
+}
+function syncSingle() {
+  clearTimeout(retryDisplay);
+  if (
+    !match?.displayKey ||
+    document.documentElement.dataset.page !== "single" ||
+    lastPublished === match.displayKey + match.displayRevision
+  )
+    return;
+  const target = match;
+  publishSingle(target).catch(() => {
+    if (match === target) retryDisplay = setTimeout(syncSingle, 5000);
+  });
+}
+function renderSingleTable(table) {
+  seatingControls("single", table, (order) => {
+    if (!persist({ ...match, order })) throw Error();
+    render();
+  });
+  monitorButton(
+    "single",
+    async () => {
+      if (!match.displayKey) {
+        const key = Array.from(
+          crypto.getRandomValues(new Uint8Array(32)),
+          (b) => b.toString(16).padStart(2, "0"),
+        ).join("");
+        if (!persist({ ...match, displayKey: key })) throw Error();
+      }
+      return publishSingle(match);
+    },
+    table.displayKey ?? table.names.join("/"),
+  );
+}
+window.addEventListener("continental-saved", syncSingle);
+window.addEventListener("DOMContentLoaded", () => {
+  if (document.documentElement.dataset.page === "single") {
+    syncSingle();
+    return;
+  }
+  if (document.documentElement.dataset.page !== "watch") return;
+  const form = byId("monitor-connect"),
+    input = byId("monitor-id"),
+    status = byId("monitor-status");
+  input.value = (new URL(location.href).searchParams.get("watch") || "")
+    .trim()
+    .toUpperCase();
+  let table = null;
+  function paint() {
+    if (!table) return;
+    const hand = table.rounds.length;
+    byId("monitor-board").hidden = false;
+    if (hand < 8) showHandTitle(byId("monitor-hand"), hand);
+    else
+      byId("monitor-hand").textContent = tr(
+        "Final scorecard",
+        "Marcador final",
+      );
+    byId("monitor-turn").textContent = dealText(table, hand);
+    renderScorecard(table, byId("monitor-table"), byId("monitor-result"));
+  }
+  window.addEventListener("continental-language", paint);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    location.assign(
+      "?watch=" + encodeURIComponent(input.value.trim().toUpperCase()),
+    );
+  };
+  const code = input.value;
+  if (!code) return;
+  async function refresh() {
+    try {
+      table = await tableRequest("/watch", { code });
+      form.hidden = true;
+      status.textContent = "";
+      paint();
+    } catch (e) {
+      status.textContent =
+        e.message === "404"
+          ? tr(
+              "Monitor code not found or expired.",
+              "Código de monitor vencido o no encontrado.",
+            )
+          : tr(
+              "Waiting for connection. Retrying…",
+              "Esperando conexión. Reintentando…",
+            );
+      if (e.message === "404") {
+        table = null;
+        byId("monitor-board").hidden = true;
+        form.hidden = false;
+        return;
+      }
+    }
+    setTimeout(refresh, 4000);
+  }
+  refresh();
+});
