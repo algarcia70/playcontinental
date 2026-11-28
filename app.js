@@ -213,11 +213,21 @@ function updatePoints() {
   });
 }
 
-function renderScorecard({ names, rounds }, table, result, onEdit) {
+function renderScorecard(state, table, result, onEdit) {
+  const {names,rounds}=state;
+  const order=clockwise(state);
   const totals = names.map((_, player) => rounds.reduce((sum, round) => sum + counted(round, player), 0));
   table.replaceChildren();
+  table.classList.add("fixed-scorecard");
+  table.style.setProperty("--players",names.length);
+  table.style.setProperty("--edit-space",onEdit?"5rem":"0rem");
+  const colgroup=element("colgroup");
+  colgroup.append(element("col"));
+  for(const seat of order){const col=element("col");col.className="player-column";colgroup.append(col);}
+  if(onEdit){const col=element("col");col.className="edit-column";colgroup.append(col);}
+  table.append(colgroup);
   const header = table.createTHead().insertRow();
-  const columns = [tr("Hand", "Mano"), ...names];
+  const columns = [tr("Hand", "Mano"), ...order.map(i=>names[i])];
   if (onEdit) columns.push(tr("Edit", "Editar"));
   columns.forEach(name => header.append(element("th", name)));
   const body = table.createTBody();
@@ -227,7 +237,7 @@ function renderScorecard({ names, rounds }, table, result, onEdit) {
     label.scope = "row";
     row.append(label);
     const round = rounds[index];
-    names.forEach((_, player) => row.insertCell().textContent = round
+    order.forEach(player => row.insertCell().textContent = round
       ? round.winner === player ? round.doublette ? "XX" : "—" : counted(round, player)
       : "");
     if (!onEdit) return;
@@ -242,7 +252,7 @@ function renderScorecard({ names, rounds }, table, result, onEdit) {
   });
   const footer = table.createTFoot().insertRow();
   footer.append(element("th", tr("Total", "Total")));
-  totals.forEach(total => footer.insertCell().textContent = total);
+  order.forEach(player => footer.insertCell().textContent = totals[player]);
   if (onEdit) footer.insertCell();
   const low = Math.min(...totals);
   const leaders = names.filter((_, index) => totals[index] === low);
@@ -278,7 +288,8 @@ function render(draft) {
   byId("score-error").textContent = "";
   byId("cancel").hidden = editing === null;
   byId("save").textContent = editing === null ? tr("Save hand", "Guardar mano") : tr("Save changes", "Guardar cambios");
-  byId("points").replaceChildren(...names.map((name, player) => {
+  byId("points").replaceChildren(...clockwise(match).map(player => {
+    const name=names[player];
     const row = element("div");
     row.className = "point";
     const label = element("label", name);

@@ -10,12 +10,12 @@ const routeQuery = new URLSearchParams(location.search);
 const page = routeQuery.has("watch") ? "watch" : routeQuery.has("join") ? "shared" : routeQuery.get("tools");
 document.documentElement.dataset.page = ["menu","single","shared","watch"].includes(page) ? page : "home";
 </script>
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 <script defer src="scan.js?v=4"></script>
-<script defer src="table-tools.js?v=1"></script>
-<script defer src="app.js?v=15"></script>
+<script defer src="table-tools.js?v=2"></script>
+<script defer src="app.js?v=16"></script>
 <script defer src="shared-config.js"></script>
-<script defer src="shared.js?v=20"></script>
+<script defer src="shared.js?v=21"></script>
 </head>
 <body>
 <main>
@@ -77,7 +77,7 @@ document.documentElement.dataset.page = ["menu","single","shared","watch"].inclu
 <section id="shared" hidden>
 <h2 data-es="Partida compartida">Shared match</h2>
 <div id="shared-start">
-<p data-es="Cada jugador anota sus puntos. Únanse en sentido horario empezando por quien reparte primero, o ajusten el orden con el anfitrión cuando estén todos.">Each player enters their own score. Join clockwise starting with the first dealer, or have the host set the seating order once everyone joins.</p>
+<p data-es="Cada jugador anota sus puntos. Usa Cambiar orden de jugadores para ordenar la mesa en sentido horario empezando por quien reparte primero.">Each player enters their own score. Use Change player order to arrange the table clockwise, starting with the first dealer.</p>
 <form id="shared-connect">
 <label for="shared-name" data-es="Tu nombre">Your name</label>
 <input id="shared-name" required maxlength="40" autocomplete="given-name">
@@ -96,8 +96,7 @@ document.documentElement.dataset.page = ["menu","single","shared","watch"].inclu
 <div class="actions"><button id="shared-copy" type="button" class="secondary" data-es="Copiar invitación">Copy invite link</button><button id="shared-leave" type="button" class="secondary" data-es="Volver al marcador individual">Back to single-device scoring</button></div>
 
 <button id="shared-discard" type="button" class="secondary" hidden data-es="Descartar y empezar de nuevo">Discard and start over</button>
-<ul id="shared-players"></ul><details class="table-options"><summary data-es="Orden de la mesa y monitor">Seating &amp; monitor</summary>
-<div id="shared-seating"></div>
+<ul id="shared-players"></ul><div id="shared-seating"></div><details class="table-options"><summary data-es="Monitor del marcador">Scorecard monitor</summary>
 <button type="button" class="secondary" id="shared-display" data-es="Conectar monitor del marcador">Connect a scorecard monitor</button>
 <div id="shared-link"></div></details>
 <form id="shared-submit" class="shared-score-form" hidden>
@@ -173,8 +172,7 @@ document.documentElement.dataset.page = ["menu","single","shared","watch"].inclu
 <p id="status" role="status"></p>
 <section id="board" hidden>
 <h2 data-es="Marcador">Scorecard</h2>
-<details class="table-options"><summary data-es="Orden de la mesa y monitor">Seating &amp; monitor</summary>
-<div id="single-seating"></div>
+<div id="single-seating"></div><details class="table-options"><summary data-es="Monitor del marcador">Scorecard monitor</summary>
 <button type="button" class="secondary" id="single-display" data-es="Conectar monitor del marcador">Connect a scorecard monitor</button>
 <div id="single-link"></div></details><p id="result"></p>
 <div class="table-wrap" tabindex="0" aria-label="Scores for all eight hands" data-es-label="Puntos de las ocho manos"><table id="table"></table></div>

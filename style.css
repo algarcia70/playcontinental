@@ -140,3 +140,13 @@ main:has(#shared-room:not([hidden])) :is(#setup,#entry,#board){display:none}
 [data-page=watch] main{width:min(96%,76rem)}
 #monitor-table{font-size:clamp(.95rem,2vw,1.5rem)}
 #monitor-screen .deal-line{font-size:clamp(1.1rem,2.5vw,1.7rem)}
+.seat-editor{margin:.65rem 0;border:1px solid #bad0c2;border-radius:.6rem;padding:.4rem .75rem;background:#f4f8f4}
+.seat-editor summary{font-weight:700;color:#174c34;min-height:2.5rem;align-content:center}
+.seat-editor select{margin:.2rem 0 .55rem}
+.fixed-scorecard{--seat-width:6.25rem;table-layout:fixed;width:100%;min-width:calc(10rem + var(--players)*var(--seat-width) + var(--edit-space))}
+.fixed-scorecard .player-column{width:var(--seat-width)}
+.fixed-scorecard .edit-column{width:var(--edit-space)}
+.fixed-scorecard th,.fixed-scorecard td{white-space:normal;overflow-wrap:anywhere}
+.fixed-scorecard :is(th,td):not(:first-child){text-align:center}
+#monitor-table{--seat-width:8rem}
+@media(max-width:520px){.fixed-scorecard,#monitor-table{--seat-width:4.75rem}.fixed-scorecard{min-width:calc(8rem + var(--players)*var(--seat-width) + var(--edit-space))}}

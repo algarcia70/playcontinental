@@ -121,14 +121,15 @@
     byId("setup").hidden = byId("entry").hidden = byId("board").hidden = true;
     if (!room) return;
     byId("shared-room-code").textContent = room.code;
-    byId("shared-players").replaceChildren(...room.names.map((name, index) => {
+    byId("shared-players").replaceChildren(...clockwise(room).map(index => {
+      const name=room.names[index];
       const you = index === room.player ? tr(" (you)", " (tú)") : "";
       const progress = room.submitted[index] ? tr(" — submitted", " — enviado") : "";
       return element("li", name + you + progress);
     }));
-    renderSharedTable(room, async order=>{
+    renderSharedTable(room, async (order,previous)=>{
       const current=session;
-      const data=await request("/seating",{...current,order,matchNumber:room.matchNumber??1});
+      const data=await request("/seating",{...current,order,previous,matchNumber:room.matchNumber??1});
       if(active && current===session)receive(data);
     },async()=> (await request("/monitor-link",session)).code);
     const hand = room.rounds.length;

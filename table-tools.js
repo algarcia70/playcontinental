@@ -51,35 +51,11 @@ function seatingControls(prefix, table, save) {
   if (node.dataset.state === fingerprint) return;
   node.dataset.state = fingerprint;
   node.replaceChildren();
-  if (table.names.length < (table.capacity ?? 0)) {
-    node.append(
-      element(
-        "p",
-        tr(
-          "Seating is available when everyone joins.",
-          "El orden estará disponible cuando estén todos.",
-        ),
-      ),
-    );
-    return;
-  }
-  const order = clockwise(table);
-  node.append(
-    element(
-      "p",
-      tr(
-        "Clockwise from the first dealer",
-        "En sentido horario desde quien reparte primero",
-      ) +
-        " · " +
-        order.map((i) => table.names[i]).join(" → "),
-    ),
-  );
-  if (!save) return;
-  const editor = element("details");
-  editor.append(
-    element("summary", tr("Change seating order", "Cambiar el orden")),
-  );
+  const order=clockwise(table);
+  const editor=element("details");
+  editor.className="seat-editor";
+  editor.append(element("summary",tr("Change player order","Cambiar orden de jugadores")));
+  editor.append(element("p",tr("Choose the first dealer, then the remaining players clockwise. Selecting a name swaps the two seats.","Elige quién reparte primero y luego los demás en sentido horario. Al elegir un nombre se intercambian los dos lugares.")));
   const form = element("form");
   const selects = order.map((seat, i) => {
     const label = element(
@@ -117,7 +93,10 @@ function seatingControls(prefix, table, save) {
     event.preventDefault();
     button.disabled = true;
     try {
-      await save(draft);
+      const wasOpen=editor.open;
+      await save(draft,order);
+      const refreshed=node.querySelector("details");
+      if(refreshed)refreshed.open=wasOpen;
       const current = node.querySelector("[role=status]");
       if (current) current.textContent = tr("Order saved.", "Orden guardado.");
     } catch {
@@ -183,7 +162,7 @@ function monitorButton(prefix, getCode, tableId) {
   };
 }
 function renderSharedTable(table, save, code) {
-  seatingControls("shared", table, table.player === 0 ? save : null);
+  seatingControls("shared", table, save);
   monitorButton("shared", code, table.code);
 }
 let lastPublished = "",
@@ -219,8 +198,12 @@ function syncSingle() {
 }
 function renderSingleTable(table) {
   seatingControls("single", table, (order) => {
-    if (!persist({ ...match, order })) throw Error();
-    render();
+    const draft = byId("entry").hidden ? undefined : {
+        points: match.names.map((_,i)=>byId("point-"+i).value),
+        winner: handWinner, doubleWin, transcript: byId("dictation").value
+      };
+      if (!persist({ ...match, order })) throw Error();
+    render(draft);
   });
   monitorButton(
     "single",
