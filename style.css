@@ -150,3 +150,15 @@ main:has(#shared-room:not([hidden])) :is(#setup,#entry,#board){display:none}
 .fixed-scorecard :is(th,td):not(:first-child){text-align:center}
 #monitor-table{--seat-width:8rem}
 @media(max-width:520px){.fixed-scorecard,#monitor-table{--seat-width:4.75rem}.fixed-scorecard{min-width:calc(8rem + var(--players)*var(--seat-width) + var(--edit-space))}}
+
+/* The hand label is the first column. Only player columns take a stripe. */
+.fixed-scorecard .player-column {
+  background-color: #fff;
+  border-inline: 2px solid #758f81;
+}
+.fixed-scorecard .player-column:nth-child(odd) {
+  background-color: #d6e9dd;
+}
+.fixed-scorecard :is(thead, tfoot) {
+  background-color: rgb(31 83 57 / 12%);
+}
