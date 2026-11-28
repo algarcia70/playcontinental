@@ -195,3 +195,23 @@ main:has(#shared-room:not([hidden])) :is(#setup,#entry,#board){display:none}
     white-space: nowrap;
   }
 }
+
+.monitor-controls { display:flex; align-items:center; justify-content:flex-end; gap:.75em; margin-bottom:.4rem; }
+.monitor-presenting { overflow:hidden; }
+#monitor-screen.presenting {
+  position:fixed; inset:0; z-index:100; box-sizing:border-box; width:100%; height:100%;
+  height:100dvh; margin:0; border:0; border-radius:0; background:#fff;
+  padding:max(.35rem,env(safe-area-inset-top)) max(.45rem,env(safe-area-inset-right)) max(.35rem,env(safe-area-inset-bottom)) max(.45rem,env(safe-area-inset-left));
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.presenting > h1, .presenting #monitor-status:empty { display:none; }
+.presenting #monitor-board { flex:1; min-height:0; display:grid; grid-template-rows:auto auto auto minmax(0,1fr); grid-template-columns:minmax(0,1fr) auto; gap:.25rem .5rem; }
+.presenting .monitor-controls { grid-row:1; grid-column:2; margin:0; font-size:.85rem; }
+.presenting #monitor-hand { grid-row:1; grid-column:1; margin:0; padding:.25em .6em; font-size:clamp(1rem,2.6vh,1.65rem); }
+.presenting .meld-examples { display:none; }
+.presenting #monitor-turn, .presenting #monitor-result, .presenting .table-wrap { grid-column:1/-1; margin:0; }
+.presenting #monitor-turn { padding:.15em .5em; }
+.presenting .table-wrap { overflow:hidden; min-height:0; }
+.presenting #monitor-table { transform-origin:top center; }
+.presenting #monitor-table :is(th,td) { padding-block:clamp(1px,.45vh,5px); }
+@media(max-width:650px) { .presenting .monitor-controls { flex-direction:column-reverse; gap:0; } }

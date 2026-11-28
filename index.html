@@ -10,9 +10,9 @@ const routeQuery = new URLSearchParams(location.search);
 const page = routeQuery.has("watch") ? "watch" : routeQuery.has("join") ? "shared" : routeQuery.get("tools");
 document.documentElement.dataset.page = ["menu","single","shared","watch"].includes(page) ? page : "home";
 </script>
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 <script defer src="scan.js?v=4"></script>
-<script defer src="table-tools.js?v=3"></script>
+<script defer src="table-tools.js?v=4"></script>
 <script defer src="app.js?v=17"></script>
 <script defer src="shared-config.js"></script>
 <script defer src="shared.js?v=21"></script>
@@ -72,7 +72,7 @@ document.documentElement.dataset.page = ["menu","single","shared","watch"].inclu
 </section>
 <section id="monitor-screen"><h1 data-es="Monitor del marcador">Scorecard monitor</h1>
 <form id="monitor-connect"><label for="monitor-id" data-es="Código del monitor">Monitor code</label><input id="monitor-id" required autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-es="Ver mesa">Watch table</button></form>
-<p id="monitor-status" role="status"></p><div id="monitor-board" hidden><h2 class="hand-banner" id="monitor-hand"></h2><p class="deal-line" id="monitor-turn"></p><p id="monitor-result"></p><div class="table-wrap"><table id="monitor-table"></table></div></div></section>
+<p id="monitor-status" role="status"></p><div id="monitor-board" hidden><div class="monitor-controls"><span id="monitor-power" role="status"></span><button type="button" id="monitor-fullscreen" data-es="Pantalla completa">Full screen</button></div><h2 class="hand-banner" id="monitor-hand"></h2><p class="deal-line" id="monitor-turn"></p><p id="monitor-result"></p><div class="table-wrap"><table id="monitor-table"></table></div></div></section>
 <div id="shared-tools">
 <section id="shared" hidden>
 <h2 data-es="Partida compartida">Shared match</h2>

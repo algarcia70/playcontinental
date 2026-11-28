@@ -244,19 +244,89 @@ window.addEventListener("DOMContentLoaded", () => {
       const style = getComputedStyle(cell);
       const available = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       const size = parseFloat(style.fontSize);
-      const width = name.getBoundingClientRect().width;
+      const width = name.offsetWidth;
       if (width <= available || available <= 0) continue;
       const fitted = Math.floor(size * available / width);
       if (fitted >= 12) name.style.fontSize = fitted + "px";
       else name.classList.add("upright-column");
     }
   }
+  const screen = byId("monitor-screen");
+  const toggle = byId("monitor-fullscreen");
+  const power = byId("monitor-power");
+  let presenting = false;
+  let lock = null;
+  let requesting = false;
+  function showPower() {
+    power.textContent = !presenting ? "" : lock && !lock.released
+      ? tr("Screen stays awake", "Pantalla activa")
+      : tr("Device may sleep", "El dispositivo puede suspenderse");
+  }
+  async function keepAwake() {
+    if (!presenting || document.hidden || requesting || lock || !navigator.wakeLock) return;
+    requesting = true;
+    try {
+      const acquired = await navigator.wakeLock.request("screen");
+      if (!presenting || document.hidden) { await acquired.release(); return; }
+      lock = acquired;
+      acquired.addEventListener("release", () => {
+        if (lock === acquired) lock = null;
+        showPower();
+      });
+    } catch { /* Device power policy can decline the request. */ }
+    finally { requesting = false; showPower(); }
+  }
+  function fitHeight() {
+    if (!presenting) return;
+    const space = scorecard.parentElement;
+    const scale = Math.min(1, space.clientHeight / Math.max(1, scorecard.offsetHeight));
+    scorecard.style.transform = "scale(" + scale + ")";
+  }
+  function fullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement;
+  }
+  function setPresentation(active) {
+    presenting = active;
+    screen.classList.toggle("presenting", active);
+    document.documentElement.classList.toggle("monitor-presenting", active);
+    toggle.textContent = active ? tr("Exit full screen", "Salir de pantalla completa") : tr("Full screen", "Pantalla completa");
+    toggle.setAttribute("aria-pressed", String(active));
+    if (active) keepAwake();
+    else {
+      const previous = lock;
+      lock = null;
+      previous?.release().catch(() => {});
+      scorecard.style.transform = "";
+    }
+    showPower();
+    fitPlayerNames();
+    fitHeight();
+  }
+  toggle.onclick = async () => {
+    if (presenting) {
+      if (fullscreenElement()) await (document.exitFullscreen?.() ?? document.webkitExitFullscreen?.());
+      setPresentation(false);
+    } else {
+      const request = screen.requestFullscreen || screen.webkitRequestFullscreen;
+      setPresentation(true);
+      try { if (request) await request.call(screen); } catch { /* Keep the fitted view inside the browser. */ }
+    }
+  };
+  function fullscreenChanged() {
+    if (presenting && !fullscreenElement()) setPresentation(false);
+  }
+  document.addEventListener("fullscreenchange", fullscreenChanged);
+  document.addEventListener("webkitfullscreenchange", fullscreenChanged);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) keepAwake(); });
+  window.addEventListener("pagehide", () => { if (presenting) setPresentation(false); });
+  new ResizeObserver(fitHeight).observe(scorecard);
   let monitorWidth = 0;
   new ResizeObserver(([entry]) => {
     if (entry.contentRect.width !== monitorWidth) {
       monitorWidth = entry.contentRect.width;
       fitPlayerNames();
     }
+    fitHeight();
   }).observe(scorecard.parentElement);
   let table = null;
   function paint() {
@@ -278,6 +348,7 @@ window.addEventListener("DOMContentLoaded", () => {
       cell.style.setProperty("--digits", Math.max(1, cell.textContent.length));
     }
     fitPlayerNames();
+    fitHeight();
   }
   window.addEventListener("continental-language", paint);
   form.onsubmit = (e) => {
@@ -290,10 +361,12 @@ window.addEventListener("DOMContentLoaded", () => {
   if (!code) return;
   async function refresh() {
     try {
-      table = await tableRequest("/watch", { code });
+      const latest = await tableRequest("/watch", { code });
+      const changed = JSON.stringify(latest) !== JSON.stringify(table);
+      table = latest;
       form.hidden = true;
       status.textContent = "";
-      paint();
+      if (changed) paint();
     } catch (e) {
       status.textContent =
         e.message === "404"
@@ -306,6 +379,10 @@ window.addEventListener("DOMContentLoaded", () => {
               "Esperando conexión. Reintentando…",
             );
       if (e.message === "404") {
+        if (presenting) {
+          if (fullscreenElement()) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+          setPresentation(false);
+        }
         table = null;
         byId("monitor-board").hidden = true;
         form.hidden = false;
