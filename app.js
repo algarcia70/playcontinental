@@ -1,10 +1,14 @@
 "use strict";
 
 const combinations = {
-  en: ["2 – Three of a Kind", "1 – Straight + 1 – Three of a Kind", "2 – Straights", "3 – Three of a Kind",
-    "2 – Three of a Kind + 1 – Straight", "2 – Straights + 1 – Three of a Kind", "3 – Straights", "4 – Three of a Kind"],
-  es: ["2 tríos", "1 escalera y 1 trío", "2 escaleras", "3 tríos", "2 tríos y 1 escalera",
-    "2 escaleras y 1 trío", "3 escaleras", "4 tríos"]
+  en: [
+    ["2 Three of a kind"], ["1 Straight", "1 Three of a kind"], ["2 Straights"], ["3 Three of a kind"],
+    ["1 Straight", "2 Three of a kind"], ["2 Straights", "1 Three of a kind"], ["3 Straights"], ["4 Three of a kind"]
+  ],
+  es: [
+    ["2 tríos"], ["1 escalera", "1 trío"], ["2 escaleras"], ["3 tríos"],
+    ["1 escalera", "2 tríos"], ["2 escaleras", "1 trío"], ["3 escaleras"], ["4 tríos"]
+  ]
 };
 const languageKey = "continental-language";
 let siteLanguage = "en";
@@ -14,7 +18,7 @@ try {
   // The page can still switch languages when storage is unavailable.
 }
 const tr = (english, spanish) => siteLanguage === "es" ? spanish : english;
-const handNames = () => combinations[siteLanguage];
+const handNames = () => combinations[siteLanguage].map(lines => lines.join(tr(" and ", " y ")));
 const storageKey = "continental-scorecard-v1";
 const maxPoints = 9999;
 const byId = id => document.getElementById(id);
@@ -156,7 +160,7 @@ const runs = [
 ];
 const handExamples = [
   [trios[0], trios[1]], [runs[0], trios[1]], [runs[0], runs[1]],
-  trios.slice(0, 3), [trios[1], trios[2], runs[0]], [runs[0], runs[1], trios[2]],
+  trios.slice(0, 3), [runs[0], trios[1], trios[2]], [runs[0], runs[1], trios[2]],
   runs, trios
 ];
 
@@ -174,6 +178,13 @@ function cardFace(code) {
   return face;
 }
 
+function handLabel(index) {
+  const label = element("span");
+  label.className = "hand-label";
+  for (const line of combinations[siteLanguage][index]) label.append(element("span", line));
+  return label;
+}
+
 function showHandTitle(heading, index) {
   const examples = element("span");
   examples.className = "meld-examples";
@@ -184,7 +195,7 @@ function showHandTitle(heading, index) {
     group.append(...meld.map(cardFace));
     examples.append(group);
   }
-  heading.replaceChildren(element("span", handNames()[index]), examples);
+  heading.replaceChildren(handLabel(index), examples);
 }
 
 byId("hero-cards").append(...["AS", "QH", "KC"].map(cardFace));
@@ -233,7 +244,8 @@ function renderScorecard(state, table, result, onEdit) {
   const body = table.createTBody();
   handNames().forEach((hand, index) => {
     const row = body.insertRow();
-    const label = element("th", hand);
+    const label = element("th");
+    label.append(handLabel(index));
     label.scope = "row";
     row.append(label);
     const round = rounds[index];
