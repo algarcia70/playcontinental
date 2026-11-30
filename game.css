@@ -22,3 +22,8 @@
 .steal-log strong{font-size:.85rem;color:#f5daa1}
 .steal-log p{margin:.15rem 0}
 @media(max-width:460px){.steal-log{float:none;display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.5rem 0}}
+
+.seat{display:flex;align-items:center;gap:.65rem}
+.portrait{display:block;flex:none;width:clamp(3rem,8vw,4.5rem);aspect-ratio:1;border-radius:50%;background:#30654e url("players.jpg") no-repeat 0 center/300% 100%;box-shadow:0 0 0 2px #fff5}
+.seat.active .portrait{box-shadow:0 0 0 3px #ffcf70}
+@media(max-width:620px){.seat{flex-direction:column;gap:.3rem;text-align:center;padding:.45rem .15rem}.seat>div{font-size:clamp(.82rem,3.8vw,1rem)}}

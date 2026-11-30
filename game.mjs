@@ -202,7 +202,7 @@ function playControls(box){
 }
 function showSteals(table){
   clearTimeout(stealTimer);
-  const ageLimit=10000;
+  const ageLimit=30000;
   const now=Date.now();
   const entries=(game.steals??[]).filter(e=>now-e.at<ageLimit);
   table.querySelector('.steal-log')?.remove();
@@ -231,7 +231,16 @@ function render(){
   const s=game,actor=s.phase==='claim'?s.claimant:s.turn;
   const table=panel(tr('At the table','En la mesa'),'felt');
   const seats=el('div','','players');
-  for(let p=1;p<4;p++){const seat=el('div',name(p),'seat'+(actor===p?' active':''));seat.append(el('small',s.hands[p].length+tr(' cards',' cartas')));seats.append(seat);}
+  for(let p=1;p<4;p++){
+    const seat=el('div','','seat'+(actor===p?' active':''));
+    const portrait=el('span','','portrait');
+    portrait.setAttribute('aria-hidden','true');
+    portrait.style.backgroundPositionX=((p-1)*50)+'%';
+    const label=el('div',name(p));
+    label.append(el('small',s.hands[p].length+tr(' cards',' cartas')));
+    seat.append(portrait,label);
+    seats.append(seat);
+  }
   table.append(seats);showSteals(table);
   const piles=el('div','','row');piles.append(el('strong',tr('Discard','Descarte')),s.pile.length?card(s.pile.at(-1)):el('span','—'),el('span',tr('Draw pile · ','Mazo · ')+s.stock.length));table.append(piles);
   if(s.last?.type==='discard')table.append(el('p',name(s.last.player)+' · '+tr('discarded ','descartó ')+textCard(s.last.card),'note'));
