@@ -14,7 +14,7 @@ try {
   }
 } catch { unavailable=true; }
 const tr=(en,es)=>lang==='es'?es:en;
-const name=p=>[tr('You','Tú'),'Clara','Mateo','Luz'][p];
+const name=p=>[tr('You','Tú'),'Juana','Pepe','Carmensita'][p];
 const textCard=c=>rank(c)+suit(c);
 const el=(tag,text='',cls='')=>{const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;return node;};
 function button(parent,label,fn,primary=false,disabled=false){
@@ -44,7 +44,7 @@ function panel(title,cls='panel'){const box=el('section','',cls);box.append(el('
 function setup(policy='penalty'){
   clearTimeout(timer);root.replaceChildren();
   const box=panel(tr('Play a hand','Juega una mano'));
-  box.append(el('p',tr('Play against Clara, Mateo and Luz. Draw one card each turn and collect two groups of three or more matching ranks. Red aces are wild. Each group needs two natural cards.','Juega contra Clara, Mateo y Luz. Roba una carta por turno y forma dos grupos de tres o más cartas del mismo valor. Los ases rojos son comodines. Cada grupo necesita dos cartas naturales.')));
+  box.append(el('p',tr('Play against Juana, Pepe and Carmensita. Draw one card each turn and collect two groups of three or more matching ranks. Red aces are wild. Each group needs two natural cards.','Juega contra Juana, Pepe y Carmensita. Roba una carta por turno y forma dos grupos de tres o más cartas del mismo valor. Los ases rojos son comodines. Cada grupo necesita dos cartas naturales.')));
   const label=el('label',tr('Taking a discard out of turn','Tomar un descarte fuera de turno')),select=el('select');
   for(const [v,en,es] of [['penalty','Take one extra card (family rule)','Tomar una carta de penalización (regla familiar)'],['free','Take it without a penalty','Tomarlo sin penalización'],['off','Only on your own turn','Solo en tu turno']]){
     const o=el('option',tr(en,es));o.value=v;select.append(o);
