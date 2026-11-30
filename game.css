@@ -37,3 +37,15 @@
 .card.stacked{box-shadow:1px 2px #a79f89,2px 4px #fff9e6,3px 6px #8b897b}
 .card.empty-pile{color:#eadfc9;background:transparent;border:1px dashed #9bbbb0;box-shadow:none}
 .flying-card{position:absolute;z-index:20;pointer-events:none;opacity:0;will-change:transform,opacity}
+
+.players{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.seat-column{min-width:0}
+.laid-groups{display:grid;gap:.25rem;margin-top:.35rem}
+.laid-group{display:flex;align-items:center;flex-wrap:wrap;gap:2px;font-size:clamp(.78rem,2.6vw,1rem)}
+.group-number{font-size:.75em;opacity:.85;margin-right:2px}
+.laid-card{white-space:nowrap;color:#182d25;background:#fffcf2;border-radius:.2rem;padding:.05em .16em;font-weight:650}
+.laid-card.red{color:#992535}
+.panel>.laid-groups{display:flex;flex-wrap:wrap;gap:.5rem 1rem}
+.panel>.laid-groups .laid-card{border:1px solid #d0d9ce}
+.hand-counts{position:sticky;top:0;z-index:3;display:flex;justify-content:space-around;gap:.35rem;background:#194b38;color:#fff7e5;padding:.35rem .45rem;border-radius:.4rem;font-size:clamp(.78rem,3.5vw,1rem)}
+.hand-counts[hidden]{display:none}

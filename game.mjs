@@ -257,7 +257,20 @@ function scheduleBot(){
   const delay=action[0]==='pass'?650:game.last?.type==='claim'?1900:1350;
   timer=setTimeout(()=>step(...action),delay);
 }
+function appendMelds(container,owner){
+  const list=el('div','','laid-groups');
+  for(const [i,meld] of game.melds.entries()){
+    if(meld.owner!==owner)continue;
+    const group=el('div','','laid-group');
+    group.append(el('span','#'+(i+1),'group-number'));
+    for(const c of meld.cards)group.append(el('span',textCard(c),'laid-card'+(red(c)?' red':'')));
+    list.append(group);
+  }
+  if(list.childElementCount)container.append(list);
+}
+let seatObserver;
 function render(){
+  seatObserver?.disconnect();
   clearTimeout(timer);
   document.documentElement.lang=lang;
   for(const l of ['en','es'])document.getElementById(l).setAttribute('aria-pressed',l===lang);
@@ -278,7 +291,10 @@ function render(){
     const label=el('div',name(p));
     label.append(el('small',s.hands[p].length+tr(' cards',' cartas')));
     seat.append(portrait,label);
-    seats.append(seat);
+    const column=el('div','','seat-column');
+    column.append(seat);
+    appendMelds(column,p);
+    seats.append(column);
   }
   table.append(seats);showSteals(table);
   const piles=el('div','','piles');
@@ -295,9 +311,19 @@ function render(){
   }
   table.append(piles);
   if(s.last?.type==='discard')table.append(el('p',name(s.last.player)+' · '+tr('discarded ','descartó ')+textCard(s.last.card),'note'));
-  for(const [i,m] of s.melds.entries())table.append(el('p','#'+(i+1)+' · '+name(m.owner)+' · '+m.cards.map(textCard).join(' '),'meld'));
   const box=panel(tr('Your hand','Tu mano')+' · '+s.hands[0].length);
   box.dataset.recipient=0;
+  appendMelds(box,0);
+  if(s.melds.length){
+    const counts=el('div','','hand-counts');
+    for(let p=1;p<4;p++)counts.append(el('span',name(p)+' · '+s.hands[p].length));
+    counts.setAttribute('aria-label',tr('Cards remaining','Cartas restantes'));
+    box.prepend(counts);
+    const update=()=>{counts.hidden=seats.getBoundingClientRect().bottom>0;};
+    update();
+    seatObserver=new IntersectionObserver(update);
+    seatObserver.observe(seats);
+  }
   if(actor===0 && s.phase==='play')playControls(box);
   else{
     const message=actor!==0?name(actor)+' · '+tr('thinking…','pensando…'):s.phase==='claim'?tr('The discard was passed. Take it before the draw?','Pasaron del descarte. ¿Lo tomas antes del robo?'):opened(s,0)?tr('You have laid down. Draw from the stock.','Ya bajaste. Roba del mazo.'):tr('Your turn. Choose where to draw.','Tu turno. Elige de dónde robar.');
