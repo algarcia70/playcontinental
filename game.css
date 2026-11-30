@@ -49,3 +49,6 @@
 .panel>.laid-groups .laid-card{border:1px solid #d0d9ce}
 .hand-counts{position:sticky;top:0;z-index:3;display:flex;justify-content:space-around;gap:.35rem;background:#194b38;color:#fff7e5;padding:.35rem .45rem;border-radius:.4rem;font-size:clamp(.78rem,3.5vw,1rem)}
 .hand-counts[hidden]{display:none}
+
+html{overflow-anchor:none}
+#deal-effects{position:fixed;inset:0;z-index:20;overflow:hidden;pointer-events:none;contain:strict}

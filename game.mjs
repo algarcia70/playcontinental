@@ -57,8 +57,8 @@ function flick(pile,player,face=null,delay=0){
   const flying=pile==='stock'?cardBack():card(face);
   flying.classList.add('flying-card');
   flying.setAttribute('aria-hidden','true');
-  Object.assign(flying.style,{left:from.left+scrollX+'px',top:from.top+scrollY+'px',width:from.width+'px',height:from.height+'px'});
-  document.body.append(flying);
+  Object.assign(flying.style,{left:from.left+'px',top:from.top+'px',width:from.width+'px',height:from.height+'px'});
+  document.querySelector('#deal-effects').append(flying);
   const animation=flying.animate([
     {transform:'translate(0,0) rotate(0) scale(1)',opacity:1},
     {transform:'translate('+dx*.53+'px,'+(dy*.5-25)+'px) rotate('+sign*155+'deg) scale(.92)',opacity:1,offset:.5},
@@ -78,9 +78,9 @@ function card(c,selectable=false){
   }
   return n;
 }
-function panel(title,cls='panel'){const box=el('section','',cls);box.append(el('h2',title));root.append(box);return box;}
+function panel(title,cls='panel',parent=root){const box=el('section','',cls);box.append(el('h2',title));parent.append(box);return box;}
 function setup(policy='penalty'){
-  clearTimeout(timer);root.replaceChildren();
+  clearTimeout(timer);root.style.minHeight="";root.replaceChildren();
   const box=panel(tr('Play a hand','Juega una mano'));
   box.append(el('p',tr('Play against Juana, Pepe and Carmensita. Draw one card each turn and collect two groups of three or more matching ranks. Red aces are wild. Each group needs two natural cards.','Juega contra Juana, Pepe y Carmensita. Roba una carta por turno y forma dos grupos de tres o más cartas del mismo valor. Los ases rojos son comodines. Cada grupo necesita dos cartas naturales.')));
   const label=el('label',tr('Taking a discard out of turn','Tomar un descarte fuera de turno')),select=el('select');
@@ -136,7 +136,7 @@ function handCards(box,selectable=false){
       if(recent)place(c,e.key==='ArrowRight'?null:normal[0]);
       else if(e.key==='ArrowLeft'&&i>0)place(c,normal[i-1]);
       else if(e.key==='ArrowRight'&&i<normal.length-1)place(c,normal[i+2]);
-      render();root.querySelector('[data-card="'+c+'"]')?.focus();
+      render();root.querySelector('[data-card="'+c+'"]')?.focus({preventScroll:true});
     };
     n.onpointerdown=e=>{
       if(e.button!==0||!e.isPrimary)return;
@@ -277,10 +277,12 @@ function render(){
   document.querySelector('#subtitle').textContent=tr('Solo table · Two three of a kind','Mesa individual · Dos tríos');
   document.querySelector('#storage').textContent=unavailable?tr('This browser could not save your hand.','Este navegador no pudo guardar tu mano.'):'';
   if(!game){setup();return;}
-  root.replaceChildren();
-  if(['done','blocked'].includes(game.phase)){results();return;}
+  if(['done','blocked'].includes(game.phase)){root.style.minHeight='';root.replaceChildren();results();return;}
+  const viewportY=window.scrollY;
+  const rulesOpen=root.querySelector('details')?.open??false;
+  const view=document.createDocumentFragment();
   const s=game,actor=s.phase==='claim'?s.claimant:s.turn;
-  const table=panel(tr('At the table','En la mesa'),'felt');
+  const table=panel(tr('At the table','En la mesa'),'felt',view);
   const seats=el('div','','players');
   for(let p=1;p<4;p++){
     const seat=el('div','','seat'+(actor===p?' active':''));
@@ -311,18 +313,17 @@ function render(){
   }
   table.append(piles);
   if(s.last?.type==='discard')table.append(el('p',name(s.last.player)+' · '+tr('discarded ','descartó ')+textCard(s.last.card),'note'));
-  const box=panel(tr('Your hand','Tu mano')+' · '+s.hands[0].length);
+  const box=panel(tr('Your hand','Tu mano')+' · '+s.hands[0].length,'panel',view);
   box.dataset.recipient=0;
   appendMelds(box,0);
+  let watchSeats;
   if(s.melds.length){
     const counts=el('div','','hand-counts');
     for(let p=1;p<4;p++)counts.append(el('span',name(p)+' · '+s.hands[p].length));
     counts.setAttribute('aria-label',tr('Cards remaining','Cartas restantes'));
     box.prepend(counts);
     const update=()=>{counts.hidden=seats.getBoundingClientRect().bottom>0;};
-    update();
-    seatObserver=new IntersectionObserver(update);
-    seatObserver.observe(seats);
+    watchSeats=()=>{update();seatObserver=new IntersectionObserver(update);seatObserver.observe(seats);};
   }
   if(actor===0 && s.phase==='play')playControls(box);
   else{
@@ -342,6 +343,13 @@ function render(){
   }
   const details=el('details'),summary=el('summary',tr('Table rules','Reglas de la mesa'));details.append(summary,el('p',tr('Two decks, 11 cards each. Clockwise from the active player, the first person to accept a passed discard gets it. After laying down, draw only from the stock. Add matching cards to any group on your turn. Empty your hand to win. If the stock runs out, older discards are shuffled back in.','Dos barajas, 11 cartas por persona. En sentido horario, quien acepte primero un descarte rechazado se lo lleva. Tras bajar tus dos tríos, roba solo del mazo. Añade cartas a cualquier trío en tu turno. Gana quien se quede sin cartas. Si se agota el mazo, se barajan los descartes anteriores.')),el('p',tr('Out-of-turn discard · ','Descarte fuera de turno · ')+({penalty:tr('one penalty card','una carta de penalización'),free:tr('no penalty','sin penalización'),off:tr('disabled','desactivado')})[s.policy]));
   button(details,tr('Replace this hand…','Cambiar esta mano…'),()=>setup(s.policy));box.append(details);
+  details.open=rulesOpen;
+  // Keep enough document below the current viewport, even when turn controls shrink.
+  const spareBelow=document.documentElement.scrollHeight-document.documentElement.clientHeight-viewportY;
+  root.style.minHeight=viewportY>0?Math.ceil(Math.max(0,root.getBoundingClientRect().height-Math.max(0,spareBelow)))+'px':'';
+  root.replaceChildren(view);
+  watchSeats?.();
+  if(window.scrollY!==viewportY)window.scrollTo(window.scrollX,viewportY);
   if(actor!==0)scheduleBot();
 }
 for(const l of ['en','es'])document.getElementById(l).onclick=()=>{lang=l;try{localStorage.setItem('continental-language',l);}catch{}render();};
