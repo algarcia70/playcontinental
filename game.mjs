@@ -23,10 +23,48 @@ function button(parent,label,fn,primary=false,disabled=false){
 function save(){try{localStorage.setItem(key,JSON.stringify(game));unavailable=false;}catch{unavailable=true;}}
 function step(action,arg){
   const previous=new Set(game.hands[0]);
+  const player=game.turn, claimant=game.claimant, face=game.pile.at(-1);
+  const wasDrawing=game.phase==='draw'||game.phase==='claim';
   if(!act(game,action,arg))return;
   const hand=game.hands[0];
   game.recent=[...hand.filter(c=>!previous.has(c)),...game.recent.filter(c=>hand.includes(c))];
   selection=[];first=[];save();render();
+  if(!wasDrawing || game.phase!=='play')return;
+  if(action==='claim'){
+    flick('discard',claimant,face);
+    if(game.policy==='penalty')flick('stock',claimant,null,170);
+    flick('stock',player,null,game.policy==='penalty'?340:170);
+  }else if(action==='discardPile')flick('discard',player,face);
+  else flick('stock',player);
+}
+
+function cardBack(){
+  return el('span','♠','card card-back');
+}
+function flick(pile,player,face=null,delay=0){
+  const source=root.querySelector('[data-pile="'+pile+'"]');
+  const destination=root.querySelector('[data-recipient="'+player+'"]');
+  if(!source || !destination || !source.animate)return;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+    destination.animate([{outline:'2px solid #e9bd67'},{outline:'2px solid transparent'}],{duration:280,delay});
+    return;
+  }
+  const landing=player===0?(destination.querySelector('.received')??destination):destination;
+  const from=source.getBoundingClientRect(), to=landing.getBoundingClientRect();
+  const dx=to.left+to.width/2-from.left-from.width/2;
+  const dy=to.top+to.height/2-from.top-from.height/2;
+  const sign=dx<0?-1:1;
+  const flying=pile==='stock'?cardBack():card(face);
+  flying.classList.add('flying-card');
+  flying.setAttribute('aria-hidden','true');
+  Object.assign(flying.style,{left:from.left+scrollX+'px',top:from.top+scrollY+'px',width:from.width+'px',height:from.height+'px'});
+  document.body.append(flying);
+  const animation=flying.animate([
+    {transform:'translate(0,0) rotate(0) scale(1)',opacity:1},
+    {transform:'translate('+dx*.53+'px,'+(dy*.5-25)+'px) rotate('+sign*155+'deg) scale(.92)',opacity:1,offset:.5},
+    {transform:'translate('+dx+'px,'+dy+'px) rotate('+sign*320+'deg) scale(.35)',opacity:0}
+  ],{duration:670,delay,easing:'cubic-bezier(.2,.65,.38,1)',fill:'forwards'});
+  animation.finished.then(()=>flying.remove(),()=>flying.remove());
 }
 function card(c,selectable=false){
   const n=el(selectable?'button':'span',rank(c),'card'+(red(c)?' red':''));
@@ -233,6 +271,7 @@ function render(){
   const seats=el('div','','players');
   for(let p=1;p<4;p++){
     const seat=el('div','','seat'+(actor===p?' active':''));
+    seat.dataset.recipient=p;
     const portrait=el('span','','portrait');
     portrait.setAttribute('aria-hidden','true');
     portrait.style.backgroundPositionX=((p-1)*50)+'%';
@@ -242,10 +281,23 @@ function render(){
     seats.append(seat);
   }
   table.append(seats);showSteals(table);
-  const piles=el('div','','row');piles.append(el('strong',tr('Discard','Descarte')),s.pile.length?card(s.pile.at(-1)):el('span','—'),el('span',tr('Draw pile · ','Mazo · ')+s.stock.length));table.append(piles);
+  const piles=el('div','','piles');
+  for(const type of ['discard','stock']){
+    const isStock=type==='stock';
+    const count=isStock?s.stock.length:s.pile.length;
+    const stack=el('div','','pile');
+    const top=count?(isStock?cardBack():card(s.pile.at(-1))):el('span','—','card empty-pile');
+    top.dataset.pile=type;
+    top.setAttribute('aria-hidden',isStock?'true':'false');
+    if(count>1)top.classList.add('stacked');
+    stack.append(top,el('strong',isStock?tr('Draw pile · ','Mazo · ')+count:tr('Discard','Descarte')));
+    piles.append(stack);
+  }
+  table.append(piles);
   if(s.last?.type==='discard')table.append(el('p',name(s.last.player)+' · '+tr('discarded ','descartó ')+textCard(s.last.card),'note'));
   for(const [i,m] of s.melds.entries())table.append(el('p','#'+(i+1)+' · '+name(m.owner)+' · '+m.cards.map(textCard).join(' '),'meld'));
   const box=panel(tr('Your hand','Tu mano')+' · '+s.hands[0].length);
+  box.dataset.recipient=0;
   if(actor===0 && s.phase==='play')playControls(box);
   else{
     const message=actor!==0?name(actor)+' · '+tr('thinking…','pensando…'):s.phase==='claim'?tr('The discard was passed. Take it before the draw?','Pasaron del descarte. ¿Lo tomas antes del robo?'):opened(s,0)?tr('You have laid down. Draw from the stock.','Ya bajaste. Roba del mazo.'):tr('Your turn. Choose where to draw.','Tu turno. Elige de dónde robar.');
@@ -264,7 +316,7 @@ function render(){
   }
   const details=el('details'),summary=el('summary',tr('Table rules','Reglas de la mesa'));details.append(summary,el('p',tr('Two decks, 11 cards each. Clockwise from the active player, the first person to accept a passed discard gets it. After laying down, draw only from the stock. Add matching cards to any group on your turn. Empty your hand to win. If the stock runs out, older discards are shuffled back in.','Dos barajas, 11 cartas por persona. En sentido horario, quien acepte primero un descarte rechazado se lo lleva. Tras bajar tus dos tríos, roba solo del mazo. Añade cartas a cualquier trío en tu turno. Gana quien se quede sin cartas. Si se agota el mazo, se barajan los descartes anteriores.')),el('p',tr('Out-of-turn discard · ','Descarte fuera de turno · ')+({penalty:tr('one penalty card','una carta de penalización'),free:tr('no penalty','sin penalización'),off:tr('disabled','desactivado')})[s.policy]));
   button(details,tr('Replace this hand…','Cambiar esta mano…'),()=>setup(s.policy));box.append(details);
-  if(actor!==0)timer=setTimeout(()=>step(...choose(s)),450);
+  if(actor!==0)scheduleBot();
 }
 for(const l of ['en','es'])document.getElementById(l).onclick=()=>{lang=l;try{localStorage.setItem('continental-language',l);}catch{}render();};
 render();

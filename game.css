@@ -27,3 +27,13 @@
 .portrait{display:block;flex:none;width:clamp(3rem,8vw,4.5rem);aspect-ratio:1;border-radius:50%;background:#30654e url("players.jpg") no-repeat 0 center/300% 100%;box-shadow:0 0 0 2px #fff5}
 .seat.active .portrait{box-shadow:0 0 0 3px #ffcf70}
 @media(max-width:620px){.seat{flex-direction:column;gap:.3rem;text-align:center;padding:.45rem .15rem}.seat>div{font-size:clamp(.82rem,3.8vw,1rem)}}
+
+.piles{display:flex;align-items:start;gap:1.35rem;margin:.9rem 0 .5rem}
+.pile{display:grid;justify-items:center;gap:.5rem}
+.pile strong{font-size:.9rem}
+.card.card-back{color:#f5daa1;border:3px solid #fffbeb;outline:1px solid #b5b19b;background-color:#244963;background-image:repeating-linear-gradient(45deg,transparent 0 5px,#d7bc8442 5px 6px),repeating-linear-gradient(-45deg,transparent 0 5px,#d7bc8442 5px 6px);font:1.7rem Georgia,serif;text-shadow:0 1px 2px #153342}
+.card-back::before{content:"";inset:3px;border:1px solid #e6ce9b;border-radius:.2rem}
+.card-back::after{content:none}
+.card.stacked{box-shadow:1px 2px #a79f89,2px 4px #fff9e6,3px 6px #8b897b}
+.card.empty-pile{color:#eadfc9;background:transparent;border:1px dashed #9bbbb0;box-shadow:none}
+.flying-card{position:absolute;z-index:20;pointer-events:none;opacity:0;will-change:transform,opacity}
