@@ -104,16 +104,21 @@ function handCards(box,selectable=false){
       if(e.button!==0||!e.isPrimary)return;
       clearTimeout(timer);
       const startX=e.clientX,startY=e.clientY,id=e.pointerId;
+      const touch=e.pointerType!=='mouse';
+      const dragThreshold=touch?14:9;
+      const stickiness=touch?12:8;
       let ghost=null,target=null,before=null,valid=false;
+      let previousLine=null,slot=0;
       let frame=0,x=startX,y=startY;
       n.setPointerCapture(id);
       function locate(){
         target?.classList.remove('drop-left','drop-right');
         const r=cards.getBoundingClientRect();
-        valid=x>=r.left-18 && x<=r.right+18 && y>=r.top-20 && y<=r.bottom+22;
+        const margin=valid?36:18;
+        valid=x>=r.left-margin && x<=r.right+margin && y>=r.top-margin && y<=r.bottom+margin;
         cards.classList.toggle('drop-zone',valid);
         before=null;target=null;
-        if(!valid)return;
+        if(!valid){previousLine=null;return;}
         const others=[...cards.children].filter(node=>node!==n);
         if(!others.length)return;
         // Pick a visual row first so drops near a wrapped line stay on that line.
@@ -123,23 +128,38 @@ function handCards(box,selectable=false){
           if(!rows.length || Math.abs(rect.top-rows.at(-1).top)>2)rows.push({top:rect.top,mid:rect.top+rect.height/2,items:[]});
           rows.at(-1).items.push({node,mid:rect.left+rect.width/2});
         }
-        const line=rows.reduce((best,row)=>Math.abs(row.mid-y)<Math.abs(best.mid-y)?row:best);
-        const next=line.items.find(item=>x<item.mid);
+        let line=rows.reduce((best,row)=>Math.abs(row.mid-y)<Math.abs(best.mid-y)?row:best);
+        const prior=rows.find(row=>row.items[0].node===previousLine);
+        if(prior && Math.abs(prior.mid-y)<=Math.abs(line.mid-y)+2*stickiness)line=prior;
+        if(line!==prior){
+          slot=line.items.filter(item=>x>=item.mid).length;
+        }else{
+          while(slot<line.items.length && x>line.items[slot].mid+stickiness)slot++;
+          while(slot>0 && x<line.items[slot-1].mid-stickiness)slot--;
+        }
+        previousLine=line.items[0].node;
+        const next=line.items[slot];
         target=(next??line.items.at(-1)).node;
         const following=next?target:others[others.indexOf(target)+1];
         before=following?Number(following.dataset.card):null;
         target.classList.add(next?'drop-left':'drop-right');
       }
-      function scrollEdge(){
+      let lastScroll=0;
+      function scrollEdge(time){
         if(!ghost)return;
-        const shift=y<44?-10:y>innerHeight-44?10:0;
-        if(shift){window.scrollBy(0,shift);locate();}
+        const depth=y<28?y-28:y>innerHeight-28?y-(innerHeight-28):0;
+        const elapsed=lastScroll?Math.min(32,time-lastScroll):0;
+        lastScroll=time;
+        if(depth && elapsed){
+          const distance=Math.sign(depth)*Math.min(1,Math.abs(depth)/28)*elapsed*.22;
+          window.scrollBy(0,distance);locate();
+        }
         frame=requestAnimationFrame(scrollEdge);
       }
       function hover(ev){
         if(ev.pointerId!==id)return;
         x=ev.clientX;y=ev.clientY;
-        if(!ghost && Math.hypot(x-startX,y-startY)<4)return;
+        if(!ghost && Math.hypot(x-startX,y-startY)<dragThreshold)return;
         if(!ghost){
           ghost=n.cloneNode(true);ghost.removeAttribute('data-card');ghost.classList.add('card-ghost');
           ghost.setAttribute('aria-hidden','true');document.body.append(ghost);n.classList.add('moving');

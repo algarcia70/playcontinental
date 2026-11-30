@@ -9,13 +9,10 @@
 .cards [data-card]{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .cards .moving{opacity:.4}
 .card-ghost{position:fixed;z-index:10;pointer-events:none;transform:translate(-50%,-60%) rotate(-4deg);box-shadow:0 .3rem 1rem #0004}
-.cards .drop-left{box-shadow:-4px 0 #c38b1f}
-.cards .drop-right{box-shadow:4px 0 #c38b1f}
 .hand-row-title{display:block;margin:.55rem 0 .15rem;font-size:.88rem}
 .cards.received,.cards.arranged{margin:0;padding:.45rem;min-height:4.8rem;border:1px solid #b5cbbb;border-radius:.5rem;align-content:center}
 .cards.received{background:#f0f6ef;border-style:dashed}
 .cards.arranged{background:#fcfbf6}
 .cards.arranged.drop-zone{border-color:#aa7013}
-.cards .drop-left,.cards .drop-right{box-shadow:0 2px 2px #0002}
-.cards .drop-left{border-left:3px solid #ad7008}
-.cards .drop-right{border-right:3px solid #ad7008}
+.cards .drop-left{box-shadow:-5px 0 0 #bd801e}
+.cards .drop-right{box-shadow:5px 0 0 #bd801e}
