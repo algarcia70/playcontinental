@@ -25,7 +25,7 @@ function shuffle(cards) {
   }
   return cards;
 }
-export function deal(policy='penalty') {
+export function deal(policy='penalty',history=[]) {
   const stock=Array.from({length:104},(_,i)=>i);
   for(let pass=0;pass<5;pass++)shuffle(stock);
   const middle=stock.splice(20+randomBelow(15),32+randomBelow(18));
@@ -35,13 +35,77 @@ export function deal(policy='penalty') {
   for(let pass=0;pass<3;pass++)shuffle(stock);
   const hands=Array.from({length:4},()=>[]);
   for(let i=0;i<11;i++) for(const hand of hands) hand.push(stock.pop());
-  return {version:1,ordered:true,recent:[],policy,stock,hands,pile:[stock.pop()],melds:[],turn:0,phase:'draw',claimant:null,winner:null,double:false,last:null};
+  return {version:1,ordered:true,recent:[],history,policy,stock,hands,pile:[stock.pop()],melds:[],turn:history.length%4,phase:'draw',claimant:null,winner:null,double:false,last:null};
 }
 export function meldRank(cards) {
   const naturals=cards.filter(c=>!wild(c));
   return cards.length>=3 && naturals.length>=2 && naturals.every(c=>rank(c)===rank(naturals[0])) ? rank(naturals[0]) : null;
 }
-export function suggested(hand) {
+export function roundScores(s){
+  return s.hands.map((h,i)=>i===s.winner?0:sum(h)*(s.double?2:1));
+}
+export function nextHand(s){
+  const history=s.history??[];
+  if(s.phase==='blocked')return deal(s.policy,history);
+  if(s.phase!=='done'||history.length)return null;
+  return deal(s.policy,[roundScores(s)]);
+}
+function sequence(cards,start){
+  const remaining=cards.slice(),ordered=[];
+  for(let i=0;i<cards.length;i++){
+    const r=ranks[(start+i-1)%13];
+    let at=remaining.findIndex(c=>!wild(c)&&rank(c)===r);
+    if(at<0)at=remaining.findIndex(wild);
+    if(at<0)return null;
+    ordered.push(remaining.splice(at,1)[0]);
+  }
+  return ordered;
+}
+export function straight(cards){
+  if(cards.length<4||cards.length>13)return null;
+  const naturals=cards.filter(c=>!wild(c));
+  if(naturals.length<3||naturals.some(c=>suit(c)!==suit(naturals[0])))return null;
+  for(let start=1;start+cards.length-1<=14;start++){
+    const ordered=sequence(cards,start);
+    if(ordered)return {kind:'run',rank:suit(naturals[0]),start,cards:ordered};
+  }
+  return null;
+}
+function straightAndTrio(hand){
+  const wilds=hand.filter(wild);
+  let best=null,bestPoints=-1;
+  for(const r of ranks){
+    const matches=hand.filter(c=>!wild(c)&&rank(c)===r);
+    if(matches.length<2)continue;
+    for(const color of suits){
+      const shared=matches.find(c=>suit(c)===color);
+      for(const reserve of shared!==undefined&&matches.length>2?[undefined,shared]:[undefined]){
+        const trio=matches.filter(c=>c!==reserve);
+        const needed=Math.max(0,3-trio.length);
+        if(needed>wilds.length)continue;
+        const pool=hand.filter(c=>!wild(c)&&suit(c)===color&&!trio.includes(c));
+        if(pool.length<3)continue;
+        for(let start=1;start<=11;start++){
+          const run=[],available=wilds.slice(needed);
+          let naturalCount=0;
+          for(let end=start;end<=14 && end-start<13;end++){
+            const c=pool.find(id=>rank(id)===ranks[(end-1)%13]);
+            if(c!==undefined){run.push(c);naturalCount++;}
+            else if(available.length)run.push(available.pop());
+            else break;
+            if(run.length<4||naturalCount<3)continue;
+            const set=[...trio,...wilds.slice(0,needed),...available];
+            const score=sum(set)+sum(run);
+            if(score>bestPoints){bestPoints=score;best=[run.slice(),set];}
+          }
+        }
+      }
+    }
+  }
+  return best;
+}
+export function suggested(hand,second=false) {
+  if(second)return straightAndTrio(hand);
   const wilds=hand.filter(wild);
   const groups=ranks.map(r=>hand.filter(c=>!wild(c)&&rank(c)===r)).filter(g=>g.length>=2);
   let best=null, value=-1;
@@ -60,7 +124,14 @@ export function suggested(hand) {
   return best;
 }
 export const opened=(s,p)=>s.melds.some(m=>m.owner===p);
-export const fits=(card,m)=>wild(card)||rank(card)===m.rank;
+function runEnd(card,m){
+  if(m.cards.length>=13 || (!wild(card)&&suit(card)!==m.rank))return null;
+  const end=m.start+m.cards.length;
+  if(end<=14 && (wild(card)||rank(card)===ranks[(end-1)%13]))return 'high';
+  if(m.start>1 && (wild(card)||rank(card)===ranks[m.start-2]))return 'low';
+  return null;
+}
+export const fits=(card,m)=>m.kind==='run'?!!runEnd(card,m):wild(card)||rank(card)===m.rank;
 const remove=(hand,c)=>hand.splice(hand.indexOf(c),1);
 function stockDraw(s) {
   if(!s.stock.length && s.pile.length>1){
@@ -115,17 +186,22 @@ export function act(s,action,arg) {
   }
   if(s.phase!=='play')return false;
   if(action==='open'){
-    if(opened(s,p)||!Array.isArray(arg)||arg.length!==2||!arg.every(g=>Array.isArray(g)&&meldRank(g)))return false;
+    if(opened(s,p)||!Array.isArray(arg)||arg.length!==2||!arg.every(Array.isArray))return false;
+    const groups=arg.map(g=>meldRank(g)?{rank:meldRank(g),cards:g.slice()}:straight(g));
+    if(groups.some(g=>!g)||groups.filter(g=>g.kind==='run').length!==(s.history?.length?1:0))return false;
     const cards=arg.flat();
     if(new Set(cards).size!==cards.length||!cards.every(c=>h.includes(c)))return false;
     const first=!s.melds.length;
-    arg.forEach(g=>s.melds.push({owner:p,rank:meldRank(g),cards:g.slice()}));
+    groups.forEach(g=>s.melds.push({...g,owner:p}));
     cards.forEach(c=>remove(h,c));finish(s,p,first);return true;
   }
   if(action==='add'){
     const [c,i]=arg,m=s.melds[i];
     if(!opened(s,p)||!h.includes(c)||!m||!fits(c,m))return false;
-    remove(h,c);m.cards.push(c);finish(s,p);return true;
+    remove(h,c);
+    if(m.kind==='run'&&runEnd(c,m)==='low'){m.start--;m.cards.unshift(c);}
+    else m.cards.push(c);
+    finish(s,p);return true;
   }
   if(action==='discard' && h.includes(arg)){
     s.completedTurns=(s.completedTurns??0)+1;remove(h,arg);s.pile.push(arg);s.last={type:'discard',player:p,card:arg};finish(s,p);
@@ -142,13 +218,19 @@ function usefulness(card,hand,laid,melds){
 }
 export function choose(s){
   const p=s.phase==='claim'?s.claimant:s.turn,h=s.hands[p],laid=opened(s,p);
-  const visible=top(s.pile), plan=laid?null:suggested(h);
+  const visible=top(s.pile), plan=laid?null:suggested(h,!!s.history?.length);
   const protectedCards=new Set(plan?.flat()??[]);
   const spare=h.filter(c=>!protectedCards.has(c));
   const turn=s.completedTurns??0;
   const next=(p+1)%4;
+  const keepForMeld=c=>{
+    const setValue=usefulness(c,h,laid,s.melds);
+    if(!s.history?.length || laid || wild(c))return setValue;
+    const near=new Set(h.filter(id=>!wild(id)&&suit(id)===suit(c)&&id%13!==c%13&&Math.abs(id%13-c%13)<=3).map(rank));
+    return Math.max(setValue,near.size*12);
+  };
   const pickupValue=c=>{
-    if(!plan)return usefulness(c,h,laid,s.melds);
+    if(!plan)return keepForMeld(c);
     if(wild(c)||plan.some(g=>meldRank(g)===rank(c)))return 60;
     return 0;
   };
@@ -172,7 +254,7 @@ export function choose(s){
       risk=Math.max(risk,(event.player===next?22:14)*(1-age/12));
     }
     // Keep the opening intact. Surplus matching ranks may later fit a public group.
-    return usefulness(c,h,laid,s.melds)+risk-points(c);
+    return keepForMeld(c)+risk-points(c);
   }
   return ['discard',spare.reduce((best,c)=>keepValue(c)<keepValue(best)?c:best)];
 }
