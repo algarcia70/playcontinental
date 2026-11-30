@@ -1,11 +1,16 @@
-import {deal,act,choose,rank,suit,points,red,wild,sum,opened,fits,suggested,meldRank} from './game-engine.mjs';
+import {deal,act,choose,rank,suit,points,red,wild,sum,opened,fits,suggested,meldRank} from './game-engine.mjs?v=2';
 const key='continental-solo-two-trios-v1';
 const root=document.querySelector('#game');
 let lang='en', game=null, selection=[], first=[], timer, unavailable=false;
 try {
   lang=localStorage.getItem('continental-language')==='es'?'es':'en';
   const saved=JSON.parse(localStorage.getItem(key));
-  if(saved?.version===1 && Array.isArray(saved.hands)&&saved.hands.length===4)game=saved;
+  if(saved?.version===1 && Array.isArray(saved.hands)&&saved.hands.length===4){
+    game=saved;
+    if(!game.ordered){game.hands[0].sort((a,b)=>a%13-b%13||a-b);game.ordered=true;}
+    if(game.phase==='claim' && opened(game,game.claimant))act(game,'pass');
+    save();
+  }
 } catch { unavailable=true; }
 const tr=(en,es)=>lang==='es'?es:en;
 const name=p=>[tr('You','Tú'),'Clara','Mateo','Luz'][p];
@@ -57,13 +62,70 @@ function results(){
   }
   button(box,tr('Play another hand','Jugar otra mano'),()=>setup(game.policy),true);
 }
+function handCards(box,selectable=false){
+  const hand=game.hands[0], cards=el('div','','cards');
+  box.append(el('small',tr('Drag cards to arrange your hand. New cards arrive first.','Arrastra las cartas para ordenarlas. Las nuevas aparecen primero.'),'note'),cards);
+  const visible=hand.filter(c=>!first.includes(c));
+  function move(c,to){
+    if(to===undefined||c===to)return;
+    const slot=hand.indexOf(to);
+    hand.splice(hand.indexOf(c),1);
+    hand.splice(slot,0,c);
+    save();
+  }
+  for(const c of visible){
+    const n=card(c,selectable);
+    cards.append(n);n.tabIndex=0;n.dataset.card=c;
+    n.onkeydown=e=>{
+      if(!e.altKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+      e.preventDefault();
+      move(c,visible[visible.indexOf(c)+(e.key==='ArrowLeft'?-1:1)]);
+      render();root.querySelector('[data-card="'+c+'"]')?.focus();
+    };
+    n.onpointerdown=e=>{
+      if(e.button!==0||!e.isPrimary)return;
+      clearTimeout(timer);
+      const startX=e.clientX,startY=e.clientY,id=e.pointerId;
+      let ghost=null,target=null;
+      n.setPointerCapture(id);
+      function hover(ev){
+        if(ev.pointerId!==id)return;
+        if(!ghost && Math.hypot(ev.clientX-startX,ev.clientY-startY)<6)return;
+        if(!ghost){
+          ghost=n.cloneNode(true);ghost.removeAttribute('data-card');ghost.classList.add('card-ghost');
+          ghost.setAttribute('aria-hidden','true');document.body.append(ghost);n.classList.add('moving');
+        }
+        ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px';
+        target?.classList.remove('drop-left','drop-right');
+        target=null;
+        const r=cards.getBoundingClientRect();
+        if(ev.clientX<r.left-12||ev.clientX>r.right+12||ev.clientY<r.top-16||ev.clientY>r.bottom+16)return;
+        let distance=Infinity;
+        for(const candidate of cards.children){
+          const b=candidate.getBoundingClientRect();
+          const delta=Math.hypot(b.left+b.width/2-ev.clientX,b.top+b.height/2-ev.clientY);
+          if(delta<distance){distance=delta;target=candidate;}
+        }
+        if(target && target!==n)target.classList.add(visible.indexOf(+target.dataset.card)>visible.indexOf(c)?'drop-right':'drop-left');
+      }
+      function end(ev){
+        if(ev.pointerId!==id)return;
+        n.onpointermove=n.onpointerup=n.onpointercancel=n.onlostpointercapture=null;
+        if(ghost){
+          if(ev.type==='pointerup'&&target)move(c,+target.dataset.card);
+          ghost.remove();target?.classList.remove('drop-left','drop-right');n.classList.remove('moving');
+          render();
+        }else if((game.phase==='claim'?game.claimant:game.turn)!==0)timer=setTimeout(()=>step(...choose(game)),450);
+      }
+      n.onpointermove=hover;n.onpointerup=n.onpointercancel=n.onlostpointercapture=end;
+    };
+  }
+}
 function playControls(box){
   const h=game.hands[0], laid=opened(game,0);
   box.append(el('p',laid?tr('Select one card to discard or add to a group.','Elige una carta para descartar o añadir a un grupo.'):tr('Select one card to discard, or lay down two groups before discarding.','Elige una carta para descartar o baja dos tríos antes de descartar.')));
   if(first.length)box.append(el('p',tr('First group ready · ','Primer trío listo · ')+first.map(textCard).join(' ')));
-  const cards=el('div','','cards');
-  for(const c of h.slice().sort((a,b)=>a%13-b%13||a-b))if(!first.includes(c))cards.append(card(c,true));
-  box.append(cards);const actions=el('div','','controls');box.append(actions);
+  handCards(box,true);const actions=el('div','','controls');box.append(actions);
   if(!first.length)button(actions,tr('Discard selected card','Descartar carta elegida'),()=>step('discard',selection[0]),true,selection.length!==1);
   if(!laid){
     if(first.length){
@@ -98,7 +160,7 @@ function render(){
   const box=panel(tr('Your hand','Tu mano')+' · '+s.hands[0].length);
   if(actor===0 && s.phase==='play')playControls(box);
   else{
-    const message=actor!==0?name(actor)+' · '+tr('thinking…','pensando…'):s.phase==='claim'?tr('The discard was passed. Take it before the draw?','Pasaron del descarte. ¿Lo tomas antes del robo?'):tr('Your turn. Choose where to draw.','Tu turno. Elige de dónde robar.');
+    const message=actor!==0?name(actor)+' · '+tr('thinking…','pensando…'):s.phase==='claim'?tr('The discard was passed. Take it before the draw?','Pasaron del descarte. ¿Lo tomas antes del robo?'):opened(s,0)?tr('You have laid down. Draw from the stock.','Ya bajaste. Roba del mazo.'):tr('Your turn. Choose where to draw.','Tu turno. Elige de dónde robar.');
     const prompt=el('p',message,'turn');prompt.setAttribute('role','status');box.append(prompt);
     if(actor===0){
       const actions=el('div','','controls');box.append(actions);
@@ -107,12 +169,12 @@ function render(){
         button(actions,tr('Pass','Pasar'),()=>step('pass'));
       }else{
         button(actions,tr('Draw from stock','Robar del mazo'),()=>step('stock'),true);
-        button(actions,tr('Take discard','Tomar descarte'),()=>step('discardPile'),false,!s.pile.length);
+        if(!opened(s,0))button(actions,tr('Take discard','Tomar descarte'),()=>step('discardPile'),false,!s.pile.length);
       }
     }
-    const cards=el('div','','cards');s.hands[0].slice().sort((a,b)=>a%13-b%13||a-b).forEach(c=>cards.append(card(c)));box.append(cards);
+    handCards(box);
   }
-  const details=el('details'),summary=el('summary',tr('Table rules','Reglas de la mesa'));details.append(summary,el('p',tr('Two decks, 11 cards each. Clockwise from the active player, the first person to accept a passed discard gets it. After laying down both groups, add matching cards to any group on your turn. Empty your hand to win. If the stock runs out, older discards are shuffled back in.','Dos barajas, 11 cartas por persona. En sentido horario, quien acepte primero un descarte rechazado se lo lleva. Tras bajar tus dos tríos, añade cartas a cualquier trío en tu turno. Gana quien se quede sin cartas. Si se agota el mazo, se barajan los descartes anteriores.')),el('p',tr('Out-of-turn discard · ','Descarte fuera de turno · ')+({penalty:tr('one penalty card','una carta de penalización'),free:tr('no penalty','sin penalización'),off:tr('disabled','desactivado')})[s.policy]));
+  const details=el('details'),summary=el('summary',tr('Table rules','Reglas de la mesa'));details.append(summary,el('p',tr('Two decks, 11 cards each. Clockwise from the active player, the first person to accept a passed discard gets it. After laying down, draw only from the stock. Add matching cards to any group on your turn. Empty your hand to win. If the stock runs out, older discards are shuffled back in.','Dos barajas, 11 cartas por persona. En sentido horario, quien acepte primero un descarte rechazado se lo lleva. Tras bajar tus dos tríos, roba solo del mazo. Añade cartas a cualquier trío en tu turno. Gana quien se quede sin cartas. Si se agota el mazo, se barajan los descartes anteriores.')),el('p',tr('Out-of-turn discard · ','Descarte fuera de turno · ')+({penalty:tr('one penalty card','una carta de penalización'),free:tr('no penalty','sin penalización'),off:tr('disabled','desactivado')})[s.policy]));
   button(details,tr('Replace this hand…','Cambiar esta mano…'),()=>setup(s.policy));box.append(details);
   if(actor!==0)timer=setTimeout(()=>step(...choose(s)),450);
 }

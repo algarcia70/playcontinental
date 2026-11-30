@@ -18,7 +18,8 @@ export function deal(policy='penalty') {
   const stock=shuffle(Array.from({length:104},(_,i)=>i));
   const hands=Array.from({length:4},()=>[]);
   for(let i=0;i<11;i++) for(const hand of hands) hand.push(stock.pop());
-  return {version:1,policy,stock,hands,pile:[stock.pop()],melds:[],turn:0,phase:'draw',claimant:null,winner:null,double:false,last:null};
+  hands[0].sort((a,b)=>a%13-b%13||a-b);
+  return {version:1,ordered:true,policy,stock,hands,pile:[stock.pop()],melds:[],turn:0,phase:'draw',claimant:null,winner:null,double:false,last:null};
 }
 export function meldRank(cards) {
   const naturals=cards.filter(c=>!wild(c));
@@ -55,7 +56,13 @@ function stockDraw(s) {
 function drawForTurn(s) {
   const c=stockDraw(s);
   if(c===undefined){s.phase='blocked';return;}
-  s.hands[s.turn].push(c);s.phase='play';s.claimant=null;
+  s.hands[s.turn].unshift(c);s.phase='play';s.claimant=null;
+}
+function offerAfter(s,seat) {
+  for(let next=(seat+1)%4;next!==s.turn;next=(next+1)%4){
+    if(!opened(s,next)){s.phase='claim';s.claimant=next;return;}
+  }
+  drawForTurn(s);
 }
 function finish(s,p,double=false){
   if(!s.hands[p].length){s.phase='done';s.winner=p;s.double=double;}
@@ -63,24 +70,23 @@ function finish(s,p,double=false){
 export function act(s,action,arg) {
   const p=s.turn,h=s.hands[p];
   if(s.phase==='draw'){
-    if(action==='discardPile' && s.pile.length){h.push(s.pile.pop());s.phase='play';return true;}
+    if(action==='discardPile' && !opened(s,p) && s.pile.length){h.unshift(s.pile.pop());s.phase='play';return true;}
     if(action!=='stock')return false;
     if(s.policy==='off'||!s.pile.length)drawForTurn(s);
-    else {s.phase='claim';s.claimant=(p+1)%4;}
+    else offerAfter(s,p);
     return true;
   }
   if(s.phase==='claim'){
     if(action==='pass'){
-      s.claimant=(s.claimant+1)%4;
-      if(s.claimant===p)drawForTurn(s);
+      offerAfter(s,s.claimant);
       return true;
     }
-    if(action!=='claim')return false;
+    if(action!=='claim'||opened(s,s.claimant))return false;
     const available=s.stock.length+Math.max(0,s.pile.length-1);
     if(available<(s.policy==='penalty'?2:1))return false;
     const receiver=s.claimant;
-    if(s.policy==='penalty')s.hands[receiver].push(stockDraw(s));
-    s.hands[receiver].push(s.pile.pop());
+    if(s.policy==='penalty')s.hands[receiver].unshift(stockDraw(s));
+    s.hands[receiver].unshift(s.pile.pop());
     s.last={type:'claim',player:receiver};
     drawForTurn(s);return true;
   }
@@ -114,8 +120,8 @@ function usefulness(card,hand,laid,melds){
 export function choose(s){
   const p=s.phase==='claim'?s.claimant:s.turn,h=s.hands[p],laid=opened(s,p);
   const value=c=>usefulness(c,h,laid,s.melds),visible=top(s.pile);
-  if(s.phase==='claim')return [visible!==undefined && value(visible)>=30 && s.stock.length+Math.max(0,s.pile.length-1)>=(s.policy==='penalty'?2:1)?'claim':'pass'];
-  if(s.phase==='draw')return [visible!==undefined && value(visible)>=15 && Math.random()<0.93?'discardPile':'stock'];
+  if(s.phase==='claim')return [!laid && visible!==undefined && value(visible)>=30 && s.stock.length+Math.max(0,s.pile.length-1)>=(s.policy==='penalty'?2:1)?'claim':'pass'];
+  if(s.phase==='draw')return [!laid && visible!==undefined && value(visible)>=15 && Math.random()<0.93?'discardPile':'stock'];
   if(!laid){const plan=suggested(h);if(plan)return ['open',plan];}
   if(laid)for(const c of h){const i=s.melds.findIndex(m=>fits(c,m));if(i>=0)return ['add',[c,i]];}
   const sorted=h.slice().sort((a,b)=>(value(a)-points(a))-(value(b)-points(b)));
