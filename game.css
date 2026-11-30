@@ -16,3 +16,9 @@
 .cards.arranged.drop-zone{border-color:#aa7013}
 .cards .drop-left{box-shadow:-5px 0 0 #bd801e}
 .cards .drop-right{box-shadow:5px 0 0 #bd801e}
+
+.felt{display:flow-root}
+.steal-log{float:right;margin:.5rem 0 .3rem .75rem;padding:.4rem .75rem;border-left:3px solid #e9bd67;border-radius:.25rem;background:#ffffff16;color:#fff7e5;min-width:8rem}
+.steal-log strong{font-size:.85rem;color:#f5daa1}
+.steal-log p{margin:.15rem 0}
+@media(max-width:460px){.steal-log{float:none;display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.5rem 0}}

@@ -1,7 +1,7 @@
-import {deal,act,choose,rank,suit,points,red,wild,sum,opened,fits,suggested,meldRank} from './game-engine.mjs?v=3';
+import {deal,act,choose,rank,suit,points,red,wild,sum,opened,fits,suggested,meldRank} from './game-engine.mjs?v=4';
 const key='continental-solo-two-trios-v1';
 const root=document.querySelector('#game');
-let lang='en', game=null, selection=[], first=[], timer, unavailable=false;
+let lang='en', game=null, selection=[], first=[], timer, stealTimer, unavailable=false;
 try {
   lang=localStorage.getItem('continental-language')==='es'?'es':'en';
   const saved=JSON.parse(localStorage.getItem(key));
@@ -175,7 +175,7 @@ function handCards(box,selectable=false){
           cancelAnimationFrame(frame);
           if(ev.type==='pointerup' && valid)place(c,before);
           ghost.remove();render();
-        }else if((game.phase==='claim'?game.claimant:game.turn)!==0)timer=setTimeout(()=>step(...choose(game)),450);
+        }else if((game.phase==='claim'?game.claimant:game.turn)!==0)scheduleBot();
       }
       n.onpointermove=hover;n.onpointerup=n.onpointercancel=n.onlostpointercapture=end;
     };
@@ -200,6 +200,25 @@ function playControls(box){
     game.melds.forEach((m,i)=>{if(fits(selection[0],m))button(actions,tr('Add to ','Añadir a ')+'#'+(i+1)+' · '+name(m.owner)+' · '+m.rank,()=>step('add',[selection[0],i]));});
   }
 }
+function showSteals(table){
+  clearTimeout(stealTimer);
+  const ageLimit=10000;
+  const now=Date.now();
+  const entries=(game.steals??[]).filter(e=>now-e.at<ageLimit);
+  table.querySelector('.steal-log')?.remove();
+  if(!entries.length)return;
+  const log=el('aside','','steal-log');
+  log.setAttribute('aria-label',tr('Recent steals','Robos recientes'));
+  log.append(el('strong',tr('Recent steals','Robos recientes')));
+  for(const e of entries)log.append(el('p',name(e.player)+' · '+textCard(e.card)));
+  table.querySelector('.players').after(log);
+  stealTimer=setTimeout(()=>{if(table.isConnected)showSteals(table);},Math.max(1,entries.at(-1).at+ageLimit-now));
+}
+function scheduleBot(){
+  const action=choose(game);
+  const delay=action[0]==='pass'?650:game.last?.type==='claim'?1900:1350;
+  timer=setTimeout(()=>step(...action),delay);
+}
 function render(){
   clearTimeout(timer);
   document.documentElement.lang=lang;
@@ -213,9 +232,9 @@ function render(){
   const table=panel(tr('At the table','En la mesa'),'felt');
   const seats=el('div','','players');
   for(let p=1;p<4;p++){const seat=el('div',name(p),'seat'+(actor===p?' active':''));seat.append(el('small',s.hands[p].length+tr(' cards',' cartas')));seats.append(seat);}
-  table.append(seats);
+  table.append(seats);showSteals(table);
   const piles=el('div','','row');piles.append(el('strong',tr('Discard','Descarte')),s.pile.length?card(s.pile.at(-1)):el('span','—'),el('span',tr('Draw pile · ','Mazo · ')+s.stock.length));table.append(piles);
-  if(s.last){const e=s.last;table.append(el('p',e.type==='discard'?name(e.player)+' · '+tr('discarded ','descartó ')+textCard(e.card):name(e.player)+' · '+tr('claimed a discard','tomó un descarte'),'note'));}
+  if(s.last?.type==='discard')table.append(el('p',name(s.last.player)+' · '+tr('discarded ','descartó ')+textCard(s.last.card),'note'));
   for(const [i,m] of s.melds.entries())table.append(el('p','#'+(i+1)+' · '+name(m.owner)+' · '+m.cards.map(textCard).join(' '),'meld'));
   const box=panel(tr('Your hand','Tu mano')+' · '+s.hands[0].length);
   if(actor===0 && s.phase==='play')playControls(box);

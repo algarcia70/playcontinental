@@ -69,6 +69,13 @@ function stockDraw(s) {
   }
   return s.stock.pop();
 }
+function takeDiscard(s,player,steal=false) {
+  const card=s.pile.pop();
+  s.hands[player].unshift(card);
+  const turn=s.completedTurns??0;
+  s.pickups=[...(s.pickups??[]),{player,rank:rank(card),turn}].slice(-16);
+  if(steal)s.steals=[{player,card,at:Date.now()},...(s.steals??[])].slice(0,2);
+}
 function drawForTurn(s) {
   const c=stockDraw(s);
   if(c===undefined){s.phase='blocked';return;}
@@ -86,7 +93,7 @@ function finish(s,p,double=false){
 export function act(s,action,arg) {
   const p=s.turn,h=s.hands[p];
   if(s.phase==='draw'){
-    if(action==='discardPile' && !opened(s,p) && s.pile.length){h.unshift(s.pile.pop());s.phase='play';return true;}
+    if(action==='discardPile' && !opened(s,p) && s.pile.length){takeDiscard(s,p);s.phase='play';return true;}
     if(action!=='stock')return false;
     if(s.policy==='off'||!s.pile.length)drawForTurn(s);
     else offerAfter(s,p);
@@ -102,7 +109,7 @@ export function act(s,action,arg) {
     if(available<(s.policy==='penalty'?2:1))return false;
     const receiver=s.claimant;
     if(s.policy==='penalty')s.hands[receiver].unshift(stockDraw(s));
-    s.hands[receiver].unshift(s.pile.pop());
+    takeDiscard(s,receiver,true);
     s.last={type:'claim',player:receiver};
     drawForTurn(s);return true;
   }
@@ -121,7 +128,7 @@ export function act(s,action,arg) {
     remove(h,c);m.cards.push(c);finish(s,p);return true;
   }
   if(action==='discard' && h.includes(arg)){
-    remove(h,arg);s.pile.push(arg);s.last={type:'discard',player:p,card:arg};finish(s,p);
+    s.completedTurns=(s.completedTurns??0)+1;remove(h,arg);s.pile.push(arg);s.last={type:'discard',player:p,card:arg};finish(s,p);
     if(s.phase!=='done'){s.turn=(p+1)%4;s.phase='draw';}
     return true;
   }
@@ -135,11 +142,37 @@ function usefulness(card,hand,laid,melds){
 }
 export function choose(s){
   const p=s.phase==='claim'?s.claimant:s.turn,h=s.hands[p],laid=opened(s,p);
-  const value=c=>usefulness(c,h,laid,s.melds),visible=top(s.pile);
-  if(s.phase==='claim')return [!laid && visible!==undefined && value(visible)>=30 && s.stock.length+Math.max(0,s.pile.length-1)>=(s.policy==='penalty'?2:1)?'claim':'pass'];
-  if(s.phase==='draw')return [!laid && visible!==undefined && value(visible)>=15 && Math.random()<0.93?'discardPile':'stock'];
-  if(!laid){const plan=suggested(h);if(plan)return ['open',plan];}
+  const visible=top(s.pile), plan=laid?null:suggested(h);
+  const protectedCards=new Set(plan?.flat()??[]);
+  const spare=h.filter(c=>!protectedCards.has(c));
+  const turn=s.completedTurns??0;
+  const next=(p+1)%4;
+  const pickupValue=c=>{
+    if(!plan)return usefulness(c,h,laid,s.melds);
+    if(wild(c)||plan.some(g=>meldRank(g)===rank(c)))return 60;
+    return 0;
+  };
+  if(s.phase==='claim')return [!(plan && s.policy==='penalty') && !laid && visible!==undefined && pickupValue(visible)>=30 && s.stock.length+Math.max(0,s.pile.length-1)>=(s.policy==='penalty'?2:1)?'claim':'pass'];
+  if(s.phase==='draw')return [!laid && visible!==undefined && pickupValue(visible)>=15 && Math.random()<0.93?'discardPile':'stock'];
+  if(plan){
+    // Once another player opens, the double is gone and laying off becomes possible.
+    const patience=[20,24,16,28][p];
+    // Several costly leftovers make waiting for a double riskier as the hand progresses.
+    const exposedPoints=sum(spare)-Math.max(0,...spare.map(points));
+    const waitUntil=patience-(exposedPoints>=30?4:0)+(spare.length===2?4:0);
+    if(spare.length<=1 || s.melds.length || turn>=waitUntil || s.stock.length<=8)return ['open',plan];
+  }
   if(laid)for(const c of h){const i=s.melds.findIndex(m=>fits(c,m));if(i>=0)return ['add',[c,i]];}
-  const sorted=h.slice().sort((a,b)=>(value(a)-points(a))-(value(b)-points(b)));
-  return ['discard',sorted[0]];
+  function keepValue(c){
+    let risk=0;
+    for(const event of s.pickups??[]){
+      const age=turn-event.turn;
+      if(age>=12 || event.player===p || opened(s,event.player) || event.rank!==rank(c))continue;
+      if(event.player!==next && s.policy==='off')continue;
+      risk=Math.max(risk,(event.player===next?22:14)*(1-age/12));
+    }
+    // Keep the opening intact. Surplus matching ranks may later fit a public group.
+    return usefulness(c,h,laid,s.melds)+risk-points(c);
+  }
+  return ['discard',spare.reduce((best,c)=>keepValue(c)<keepValue(best)?c:best)];
 }
