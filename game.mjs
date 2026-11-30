@@ -1,4 +1,4 @@
-import {deal,act,choose,rank,suit,points,red,wild,sum,opened,fits,suggested,meldRank} from './game-engine.mjs?v=2';
+import {deal,act,choose,rank,suit,points,red,wild,sum,opened,fits,suggested,meldRank} from './game-engine.mjs?v=3';
 const key='continental-solo-two-trios-v1';
 const root=document.querySelector('#game');
 let lang='en', game=null, selection=[], first=[], timer, unavailable=false;
@@ -7,6 +7,7 @@ try {
   const saved=JSON.parse(localStorage.getItem(key));
   if(saved?.version===1 && Array.isArray(saved.hands)&&saved.hands.length===4){
     game=saved;
+    game.recent ??= [];
     if(!game.ordered){game.hands[0].sort((a,b)=>a%13-b%13||a-b);game.ordered=true;}
     if(game.phase==='claim' && opened(game,game.claimant))act(game,'pass');
     save();
@@ -21,7 +22,10 @@ function button(parent,label,fn,primary=false,disabled=false){
 }
 function save(){try{localStorage.setItem(key,JSON.stringify(game));unavailable=false;}catch{unavailable=true;}}
 function step(action,arg){
+  const previous=new Set(game.hands[0]);
   if(!act(game,action,arg))return;
+  const hand=game.hands[0];
+  game.recent=[...hand.filter(c=>!previous.has(c)),...game.recent.filter(c=>hand.includes(c))];
   selection=[];first=[];save();render();
 }
 function card(c,selectable=false){
@@ -63,58 +67,94 @@ function results(){
   button(box,tr('Play another hand','Jugar otra mano'),()=>setup(game.policy),true);
 }
 function handCards(box,selectable=false){
-  const hand=game.hands[0], cards=el('div','','cards');
-  box.append(el('small',tr('Drag cards to arrange your hand. New cards arrive first.','Arrastra las cartas para ordenarlas. Las nuevas aparecen primero.'),'note'),cards);
+  const hand=game.hands[0];
+  function row(label,cls){
+    box.append(el('strong',label,'hand-row-title'));
+    const list=el('div','','cards '+cls);
+    list.setAttribute('aria-label',label);
+    box.append(list);
+    return list;
+  }
+  const tray=row(tr('Recently received','Recién recibidas'),'received');
+  const cards=row(tr('Arranged hand','Mano ordenada'),'arranged');
+  box.append(el('small',tr('Drag a card to the gold line to place it.','Arrastra una carta hasta la línea dorada para colocarla.'),'note'));
   const visible=hand.filter(c=>!first.includes(c));
-  function move(c,to){
-    if(to===undefined||c===to)return;
-    const slot=hand.indexOf(to);
+  function place(c,before){
+    if(before===c)return;
     hand.splice(hand.indexOf(c),1);
-    hand.splice(slot,0,c);
+    hand.splice(before==null?hand.length:hand.indexOf(before),0,c);
+    game.recent=game.recent.filter(id=>id!==c);
     save();
   }
   for(const c of visible){
     const n=card(c,selectable);
-    cards.append(n);n.tabIndex=0;n.dataset.card=c;
+    const recent=game.recent.includes(c);
+    (recent?tray:cards).append(n);n.tabIndex=0;n.dataset.card=c;
     n.onkeydown=e=>{
-      if(!e.altKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+      if(!e.altKey||!['ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
       e.preventDefault();
-      move(c,visible[visible.indexOf(c)+(e.key==='ArrowLeft'?-1:1)]);
+      const normal=visible.filter(id=>!game.recent.includes(id));
+      const i=normal.indexOf(c);
+      if(recent)place(c,e.key==='ArrowRight'?null:normal[0]);
+      else if(e.key==='ArrowLeft'&&i>0)place(c,normal[i-1]);
+      else if(e.key==='ArrowRight'&&i<normal.length-1)place(c,normal[i+2]);
       render();root.querySelector('[data-card="'+c+'"]')?.focus();
     };
     n.onpointerdown=e=>{
       if(e.button!==0||!e.isPrimary)return;
       clearTimeout(timer);
       const startX=e.clientX,startY=e.clientY,id=e.pointerId;
-      let ghost=null,target=null;
+      let ghost=null,target=null,before=null,valid=false;
+      let frame=0,x=startX,y=startY;
       n.setPointerCapture(id);
+      function locate(){
+        target?.classList.remove('drop-left','drop-right');
+        const r=cards.getBoundingClientRect();
+        valid=x>=r.left-18 && x<=r.right+18 && y>=r.top-20 && y<=r.bottom+22;
+        cards.classList.toggle('drop-zone',valid);
+        before=null;target=null;
+        if(!valid)return;
+        const others=[...cards.children].filter(node=>node!==n);
+        if(!others.length)return;
+        // Pick a visual row first so drops near a wrapped line stay on that line.
+        const rows=[];
+        for(const node of others){
+          const rect=node.getBoundingClientRect();
+          if(!rows.length || Math.abs(rect.top-rows.at(-1).top)>2)rows.push({top:rect.top,mid:rect.top+rect.height/2,items:[]});
+          rows.at(-1).items.push({node,mid:rect.left+rect.width/2});
+        }
+        const line=rows.reduce((best,row)=>Math.abs(row.mid-y)<Math.abs(best.mid-y)?row:best);
+        const next=line.items.find(item=>x<item.mid);
+        target=(next??line.items.at(-1)).node;
+        const following=next?target:others[others.indexOf(target)+1];
+        before=following?Number(following.dataset.card):null;
+        target.classList.add(next?'drop-left':'drop-right');
+      }
+      function scrollEdge(){
+        if(!ghost)return;
+        const shift=y<44?-10:y>innerHeight-44?10:0;
+        if(shift){window.scrollBy(0,shift);locate();}
+        frame=requestAnimationFrame(scrollEdge);
+      }
       function hover(ev){
         if(ev.pointerId!==id)return;
-        if(!ghost && Math.hypot(ev.clientX-startX,ev.clientY-startY)<6)return;
+        x=ev.clientX;y=ev.clientY;
+        if(!ghost && Math.hypot(x-startX,y-startY)<4)return;
         if(!ghost){
           ghost=n.cloneNode(true);ghost.removeAttribute('data-card');ghost.classList.add('card-ghost');
           ghost.setAttribute('aria-hidden','true');document.body.append(ghost);n.classList.add('moving');
+          frame=requestAnimationFrame(scrollEdge);
         }
-        ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px';
-        target?.classList.remove('drop-left','drop-right');
-        target=null;
-        const r=cards.getBoundingClientRect();
-        if(ev.clientX<r.left-12||ev.clientX>r.right+12||ev.clientY<r.top-16||ev.clientY>r.bottom+16)return;
-        let distance=Infinity;
-        for(const candidate of cards.children){
-          const b=candidate.getBoundingClientRect();
-          const delta=Math.hypot(b.left+b.width/2-ev.clientX,b.top+b.height/2-ev.clientY);
-          if(delta<distance){distance=delta;target=candidate;}
-        }
-        if(target && target!==n)target.classList.add(visible.indexOf(+target.dataset.card)>visible.indexOf(c)?'drop-right':'drop-left');
+        ghost.style.left=x+'px';ghost.style.top=y+'px';locate();
       }
       function end(ev){
         if(ev.pointerId!==id)return;
         n.onpointermove=n.onpointerup=n.onpointercancel=n.onlostpointercapture=null;
+        if(ev.type==='pointerup')hover(ev);
         if(ghost){
-          if(ev.type==='pointerup'&&target)move(c,+target.dataset.card);
-          ghost.remove();target?.classList.remove('drop-left','drop-right');n.classList.remove('moving');
-          render();
+          cancelAnimationFrame(frame);
+          if(ev.type==='pointerup' && valid)place(c,before);
+          ghost.remove();render();
         }else if((game.phase==='claim'?game.claimant:game.turn)!==0)timer=setTimeout(()=>step(...choose(game)),450);
       }
       n.onpointermove=hover;n.onpointerup=n.onpointercancel=n.onlostpointercapture=end;

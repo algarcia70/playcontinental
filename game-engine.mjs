@@ -7,19 +7,35 @@ export const wild = id => rank(id) === 'A' && red(id);
 export const points = id => wild(id) ? 15 : rank(id) === 'A' ? 20 : Math.min(10, id % 13 + 1);
 export const sum = cards => cards.reduce((n,c) => n + points(c),0);
 const top = cards => cards.at(-1);
+const entropy = new Uint32Array(256);
+let cursor = entropy.length;
+function randomBelow(limit) {
+  const ceiling = 0x100000000 - (0x100000000 % limit);
+  let value;
+  do {
+    if(cursor === entropy.length){crypto.getRandomValues(entropy);cursor=0;}
+    value=entropy[cursor++];
+  } while(value>=ceiling);
+  return value%limit;
+}
 function shuffle(cards) {
   for (let i=cards.length-1;i>0;i--) {
-    const j=Math.floor(Math.random()*(i+1));
+    const j=randomBelow(i+1);
     [cards[i],cards[j]]=[cards[j],cards[i]];
   }
   return cards;
 }
 export function deal(policy='penalty') {
-  const stock=shuffle(Array.from({length:104},(_,i)=>i));
+  const stock=Array.from({length:104},(_,i)=>i);
+  for(let pass=0;pass<5;pass++)shuffle(stock);
+  const middle=stock.splice(20+randomBelow(15),32+randomBelow(18));
+  const split=1+randomBelow(middle.length-1);
+  stock.unshift(...middle.splice(0,split));
+  stock.push(...middle);
+  for(let pass=0;pass<3;pass++)shuffle(stock);
   const hands=Array.from({length:4},()=>[]);
   for(let i=0;i<11;i++) for(const hand of hands) hand.push(stock.pop());
-  hands[0].sort((a,b)=>a%13-b%13||a-b);
-  return {version:1,ordered:true,policy,stock,hands,pile:[stock.pop()],melds:[],turn:0,phase:'draw',claimant:null,winner:null,double:false,last:null};
+  return {version:1,ordered:true,recent:[],policy,stock,hands,pile:[stock.pop()],melds:[],turn:0,phase:'draw',claimant:null,winner:null,double:false,last:null};
 }
 export function meldRank(cards) {
   const naturals=cards.filter(c=>!wild(c));
