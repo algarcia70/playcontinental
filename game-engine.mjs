@@ -1,0 +1,123 @@
+export const ranks = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const suits = ['♣','♦','♥','♠'];
+export const rank = id => ranks[id % 13];
+export const suit = id => suits[Math.floor(id / 13) % 4];
+export const red = id => ['♥','♦'].includes(suit(id));
+export const wild = id => rank(id) === 'A' && red(id);
+export const points = id => wild(id) ? 15 : rank(id) === 'A' ? 20 : Math.min(10, id % 13 + 1);
+export const sum = cards => cards.reduce((n,c) => n + points(c),0);
+const top = cards => cards.at(-1);
+function shuffle(cards) {
+  for (let i=cards.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [cards[i],cards[j]]=[cards[j],cards[i]];
+  }
+  return cards;
+}
+export function deal(policy='penalty') {
+  const stock=shuffle(Array.from({length:104},(_,i)=>i));
+  const hands=Array.from({length:4},()=>[]);
+  for(let i=0;i<11;i++) for(const hand of hands) hand.push(stock.pop());
+  return {version:1,policy,stock,hands,pile:[stock.pop()],melds:[],turn:0,phase:'draw',claimant:null,winner:null,double:false,last:null};
+}
+export function meldRank(cards) {
+  const naturals=cards.filter(c=>!wild(c));
+  return cards.length>=3 && naturals.length>=2 && naturals.every(c=>rank(c)===rank(naturals[0])) ? rank(naturals[0]) : null;
+}
+export function suggested(hand) {
+  const wilds=hand.filter(wild);
+  const groups=ranks.map(r=>hand.filter(c=>!wild(c)&&rank(c)===r)).filter(g=>g.length>=2);
+  let best=null, value=-1;
+  for(let i=0;i<groups.length;i++) for(let j=i;j<groups.length;j++) {
+    const a=groups[i].slice(), b=i===j?a.splice(0,2):groups[j].slice();
+    if(a.length<2)continue;
+    if(i===j && a.length>3)b.push(a.pop());
+    const w=wilds.slice();
+    if(a.length<3 && w.length)a.push(w.pop());
+    if(b.length<3 && w.length)b.push(w.pop());
+    if(a.length<3 || b.length<3)continue;
+    a.push(...w);
+    const v=sum(a)+sum(b);
+    if(v>value){best=[a,b];value=v;}
+  }
+  return best;
+}
+export const opened=(s,p)=>s.melds.some(m=>m.owner===p);
+export const fits=(card,m)=>wild(card)||rank(card)===m.rank;
+const remove=(hand,c)=>hand.splice(hand.indexOf(c),1);
+function stockDraw(s) {
+  if(!s.stock.length && s.pile.length>1){
+    const visible=s.pile.pop();
+    s.stock=shuffle(s.pile);s.pile=[visible];
+  }
+  return s.stock.pop();
+}
+function drawForTurn(s) {
+  const c=stockDraw(s);
+  if(c===undefined){s.phase='blocked';return;}
+  s.hands[s.turn].push(c);s.phase='play';s.claimant=null;
+}
+function finish(s,p,double=false){
+  if(!s.hands[p].length){s.phase='done';s.winner=p;s.double=double;}
+}
+export function act(s,action,arg) {
+  const p=s.turn,h=s.hands[p];
+  if(s.phase==='draw'){
+    if(action==='discardPile' && s.pile.length){h.push(s.pile.pop());s.phase='play';return true;}
+    if(action!=='stock')return false;
+    if(s.policy==='off'||!s.pile.length)drawForTurn(s);
+    else {s.phase='claim';s.claimant=(p+1)%4;}
+    return true;
+  }
+  if(s.phase==='claim'){
+    if(action==='pass'){
+      s.claimant=(s.claimant+1)%4;
+      if(s.claimant===p)drawForTurn(s);
+      return true;
+    }
+    if(action!=='claim')return false;
+    const available=s.stock.length+Math.max(0,s.pile.length-1);
+    if(available<(s.policy==='penalty'?2:1))return false;
+    const receiver=s.claimant;
+    if(s.policy==='penalty')s.hands[receiver].push(stockDraw(s));
+    s.hands[receiver].push(s.pile.pop());
+    s.last={type:'claim',player:receiver};
+    drawForTurn(s);return true;
+  }
+  if(s.phase!=='play')return false;
+  if(action==='open'){
+    if(opened(s,p)||!Array.isArray(arg)||arg.length!==2||!arg.every(g=>Array.isArray(g)&&meldRank(g)))return false;
+    const cards=arg.flat();
+    if(new Set(cards).size!==cards.length||!cards.every(c=>h.includes(c)))return false;
+    const first=!s.melds.length;
+    arg.forEach(g=>s.melds.push({owner:p,rank:meldRank(g),cards:g.slice()}));
+    cards.forEach(c=>remove(h,c));finish(s,p,first);return true;
+  }
+  if(action==='add'){
+    const [c,i]=arg,m=s.melds[i];
+    if(!opened(s,p)||!h.includes(c)||!m||!fits(c,m))return false;
+    remove(h,c);m.cards.push(c);finish(s,p);return true;
+  }
+  if(action==='discard' && h.includes(arg)){
+    remove(h,arg);s.pile.push(arg);s.last={type:'discard',player:p,card:arg};finish(s,p);
+    if(s.phase!=='done'){s.turn=(p+1)%4;s.phase='draw';}
+    return true;
+  }
+  return false;
+}
+// Decisions use only the acting player's cards and the public table.
+function usefulness(card,hand,laid,melds){
+  if(wild(card))return 100;
+  if(laid)return melds.some(m=>fits(card,m))?90:0;
+  return Math.min(3,hand.filter(c=>c!==card && !wild(c)&&rank(c)===rank(card)).length)*15;
+}
+export function choose(s){
+  const p=s.phase==='claim'?s.claimant:s.turn,h=s.hands[p],laid=opened(s,p);
+  const value=c=>usefulness(c,h,laid,s.melds),visible=top(s.pile);
+  if(s.phase==='claim')return [visible!==undefined && value(visible)>=30 && s.stock.length+Math.max(0,s.pile.length-1)>=(s.policy==='penalty'?2:1)?'claim':'pass'];
+  if(s.phase==='draw')return [visible!==undefined && value(visible)>=15 && Math.random()<0.93?'discardPile':'stock'];
+  if(!laid){const plan=suggested(h);if(plan)return ['open',plan];}
+  if(laid)for(const c of h){const i=s.melds.findIndex(m=>fits(c,m));if(i>=0)return ['add',[c,i]];}
+  const sorted=h.slice().sort((a,b)=>(value(a)-points(a))-(value(b)-points(b)));
+  return ['discard',sorted[0]];
+}
