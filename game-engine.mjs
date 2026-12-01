@@ -124,14 +124,23 @@ export function suggested(hand,second=false) {
   return best;
 }
 export const opened=(s,p)=>s.melds.some(m=>m.owner===p);
-function runEnd(card,m){
+function extendRun(card,m){
   if(m.cards.length>=13 || (!wild(card)&&suit(card)!==m.rank))return null;
-  const end=m.start+m.cards.length;
-  if(end<=14 && (wild(card)||rank(card)===ranks[(end-1)%13]))return 'high';
-  if(m.start>1 && (wild(card)||rank(card)===ranks[m.start-2]))return 'low';
+  const cards=m.cards.slice();
+  const slot=wild(card)?-1:cards.findIndex((id,i)=>wild(id)&&rank(card)===ranks[(m.start+i-1)%13]);
+  if(slot>=0){
+    const joker=cards[slot];
+    cards[slot]=card;
+    // Keep all other ranks fixed. Move the displaced ace to the lower end when possible.
+    if(m.start>1)return {start:m.start-1,cards:[joker,...cards]};
+    return {start:m.start,cards:[...cards,joker]};
+  }
+  const end=m.start+cards.length;
+  if(end<=14 && (wild(card)||rank(card)===ranks[(end-1)%13]))return {start:m.start,cards:[...cards,card]};
+  if(m.start>1 && (wild(card)||rank(card)===ranks[m.start-2]))return {start:m.start-1,cards:[card,...cards]};
   return null;
 }
-export const fits=(card,m)=>m.kind==='run'?!!runEnd(card,m):wild(card)||rank(card)===m.rank;
+export const fits=(card,m)=>m.kind==='run'?!!extendRun(card,m):wild(card)||rank(card)===m.rank;
 const remove=(hand,c)=>hand.splice(hand.indexOf(c),1);
 function stockDraw(s) {
   if(!s.stock.length && s.pile.length>1){
@@ -197,10 +206,16 @@ export function act(s,action,arg) {
   }
   if(action==='add'){
     const [c,i]=arg,m=s.melds[i];
-    if(!opened(s,p)||!h.includes(c)||!m||!fits(c,m))return false;
+    if(!opened(s,p)||!h.includes(c)||!m)return false;
+    if(m.kind==='run'){
+      const extended=extendRun(c,m);
+      if(!extended)return false;
+      Object.assign(m,extended);
+    }else{
+      if(!fits(c,m))return false;
+      m.cards.push(c);
+    }
     remove(h,c);
-    if(m.kind==='run'&&runEnd(c,m)==='low'){m.start--;m.cards.unshift(c);}
-    else m.cards.push(c);
     finish(s,p);return true;
   }
   if(action==='discard' && h.includes(arg)){
