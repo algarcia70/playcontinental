@@ -52,3 +52,11 @@
 
 html{overflow-anchor:none}
 #deal-effects{position:fixed;inset:0;z-index:20;overflow:hidden;pointer-events:none;contain:strict}
+
+.match-score{table-layout:fixed}
+.match-score th:first-child{width:33%}
+.match-score :is(th,td):not(:first-child){text-align:center;border-left:1px solid #9db1a4}
+.match-score :is(th,td):nth-child(even){background:#e4eee6}
+.match-score tbody th span{display:block;white-space:nowrap}
+.match-score tbody th span:only-child::after{content:"\00a0";display:block}
+@media(max-width:540px){.match-score{font-size:clamp(.63rem,2.8vw,.85rem)}.match-score :is(th,td){padding:.32rem .1rem}}

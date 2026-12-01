@@ -1,4 +1,4 @@
-import {deal,act,choose,rank,suit,points,red,wild,sum,opened,fits,suggested,meldRank,straight,roundScores,nextHand} from './game-engine.mjs?v=6';
+import {deal,act,choose,rank,suit,points,red,wild,sum,opened,fits,suggested,meldRank,straight,roundScores,nextHand,contracts} from './game-engine.mjs?v=7';
 const key='continental-solo-two-trios-v1';
 const root=document.querySelector('#game');
 let lang='en', game=null, selection=[], first=[], timer, stealTimer, unavailable=false;
@@ -79,10 +79,15 @@ function card(c,selectable=false){
   return n;
 }
 function panel(title,cls='panel',parent=root){const box=el('section','',cls);box.append(el('h2',title));parent.append(box);return box;}
+function contractTitle(index){
+  const [runs,sets]=contracts[index];
+  return [runs && runs+' '+tr(runs===1?'Straight':'Straights',runs===1?'escalera':'escaleras'),sets && sets+' '+tr('Three of a kind',sets===1?'trío':'tríos')].filter(Boolean).join(' + ');
+}
+function matchScore(history,p){return history.reduce((total,row)=>total+row[p],0);}
 function setup(policy='penalty',history=[]){
   clearTimeout(timer);root.style.minHeight="";root.replaceChildren();
-  const box=panel(history.length?tr('Redeal the second hand','Volver a repartir la segunda mano'):tr('Start a two-hand match','Empezar una partida de dos manos'));
-  box.append(el('p',tr('Play Juana, Pepe, and Carmensita over two hands. First, collect two three-of-a-kind groups. Next, collect a straight and a three of a kind. Lowest total wins.','Juega dos manos contra Juana, Pepe y Carmensita. Primero forma dos tríos. Luego forma una escalera y un trío. Gana quien sume menos puntos.')));
+  const box=panel(history.length?contractTitle(history.length):tr('Start an eight-hand match','Empezar una partida de ocho manos'));
+  box.append(el('p',tr('Play eight hands against Juana, Pepe, and Carmensita. The lowest total wins.','Juega ocho manos contra Juana, Pepe y Carmensita. Gana quien sume menos puntos.')));
 
   const label=el('label',tr('Taking a discard out of turn','Tomar un descarte fuera de turno')),select=el('select');
   for(const [v,en,es] of [['penalty','Take one extra card (family rule)','Tomar una carta de penalización (regla familiar)'],['free','Take it without a penalty','Tomarlo sin penalización'],['off','Only on your own turn','Solo en tu turno']]){
@@ -94,7 +99,7 @@ function setup(policy='penalty',history=[]){
 }
 function results(){
   const done=game.phase==='done';
-  const box=panel(done?name(game.winner)+' · '+(game.double?tr('Double Win','Victoria doble'):tr('Win','Victoria')):tr('No cards left to draw','No quedan cartas para robar'));
+  const box=panel(done?name(game.winner)+' · '+(game.double?tr('Double Win','Victoria doble'):tr('Win','Victoria')):tr('No more plays possible','No quedan jugadas posibles'));
   if(done){
     box.append(el('p',game.double?tr('The first player to lay down went out immediately. Remaining points count twice.','La primera persona en bajar cerró de inmediato. Los puntos restantes cuentan doble.'):tr('Points come from the cards left in each hand.','Se suman los puntos de las cartas restantes.')));
     const table=el('table'),header=table.createTHead().insertRow();
@@ -107,28 +112,31 @@ function results(){
   const rounds=done?[...history,roundScores(game)]:history;
   if(rounds.length){
     const chart=panel(tr('Match scorecard','Marcador de la partida'));
-    const table=el('table'),header=table.createTHead().insertRow();
-    [tr('Player','Jugador'),...rounds.map((_,i)=>tr('Hand ','Mano ')+(i+1)),tr('Total','Total')].forEach(t=>header.append(el('th',t)));
-    const totals=[0,0,0,0];
+    const table=el('table','','match-score'),header=table.createTHead().insertRow();
+    [tr('Hand','Mano'),...[0,1,2,3].map(name)].forEach(t=>header.append(el('th',t)));
     const body=table.createTBody();
-    totals.forEach((_,p)=>{
-      const row=body.insertRow();row.append(el('th',name(p)));
-      for(const scores of rounds){row.insertCell().textContent=scores[p];totals[p]+=scores[p];}
-      row.insertCell().textContent=totals[p];
+    rounds.forEach((scores,i)=>{
+      const row=body.insertRow(),label=el('th');
+      for(const line of contractTitle(i).split(' + '))label.append(el('span',line));
+      row.append(label);
+      scores.forEach(score=>row.insertCell().textContent=score);
     });
+    const totals=[0,1,2,3].map(p=>matchScore(rounds,p));
+    const totalRow=table.createTFoot().insertRow();totalRow.append(el('th','Total'));
+    totals.forEach(score=>totalRow.append(el('th',score)));
     chart.append(table);
-    if(rounds.length===2){
+    if(rounds.length===contracts.length){
       const low=Math.min(...totals),winners=totals.map((v,p)=>v===low?name(p):null).filter(Boolean);
       chart.append(el('p',(winners.length>1?tr('Tied for first','Empate'):tr('Match winner','Ganador'))+' · '+winners.join(', ')+' · '+low+tr(' points',' puntos'),'turn'));
     }
   }
   const controls=el('div','','controls');root.lastElementChild.append(controls);
-  if(!done||!history.length){
-    button(controls,done?tr('Deal next hand · Straight + Three of a kind','Siguiente mano · Escalera y trío'):tr('Redeal this hand','Volver a repartir'),()=>{
+  if(!done||rounds.length<contracts.length){
+    button(controls,done?tr('Deal next hand · ','Siguiente mano · ')+contractTitle(rounds.length):tr('Redeal this hand','Volver a repartir'),()=>{
       game=nextHand(game);selection=[];first=[];save();render();
     },true);
   }
-  if(done && history.length)button(controls,tr('Start a new match','Empezar otra partida'),()=>setup(game.policy),true);
+  if(done && rounds.length===contracts.length)button(controls,tr('Start a new match','Empezar otra partida'),()=>setup(game.policy),true);
 }
 function handCards(box,selectable=false){
   const hand=game.hands[0];
@@ -142,7 +150,7 @@ function handCards(box,selectable=false){
   const tray=row(tr('Recently received','Recién recibidas'),'received');
   const cards=row(tr('Arranged hand','Mano ordenada'),'arranged');
   box.append(el('small',tr('Drag a card to the gold line to place it.','Arrastra una carta hasta la línea dorada para colocarla.'),'note'));
-  const visible=hand.filter(c=>!first.includes(c));
+  const visible=hand.filter(c=>!first.flat().includes(c));
   function place(c,before){
     if(before===c)return;
     hand.splice(hand.indexOf(c),1);
@@ -246,19 +254,24 @@ function handCards(box,selectable=false){
   }
 }
 function playControls(box){
-  const h=game.hands[0], laid=opened(game,0),second=!!game.history?.length;
-  box.append(el('p',laid?tr('Select one card to discard or add to a group.','Elige una carta para descartar o añadir a un grupo.'):second?tr('Make a straight of at least four cards of one suit and a three of a kind. Select either group first.','Forma una escalera de cuatro o más cartas del mismo palo y un trío. Elige primero cualquiera de los dos grupos.'):tr('Select one card to discard, or lay down two groups before discarding.','Elige una carta para descartar o baja dos tríos antes de descartar.')));
-  if(first.length)box.append(el('p',tr('First group ready · ','Primer grupo listo · ')+first.map(textCard).join(' ')));
+  const h=game.hands[0],laid=opened(game,0),index=game.history?.length??0;
+  const [runs,sets]=contracts[index],count=runs+sets;
+  box.append(el('p',laid?tr('Select one card to discard or add to a group.','Elige una carta para descartar o añadir a un grupo.'):contractTitle(index)+tr(' · Select one group at a time.',' · Elige un grupo a la vez.')));
+  first.forEach((group,i)=>box.append(el('p',tr('Group ','Grupo ')+(i+1)+' · '+group.map(textCard).join(' '))));
   handCards(box,true);const actions=el('div','','controls');box.append(actions);
   if(!first.length)button(actions,tr('Discard selected card','Descartar carta elegida'),()=>step('discard',selection[0]),true,selection.length!==1);
   if(!laid){
-    if(first.length){
-      button(actions,tr('Lay down both groups','Bajar ambos grupos'),()=>step('open',[first,selection]),true,!(second && meldRank(first)?straight(selection):meldRank(selection)));
-      button(actions,tr('Reset selection','Volver a elegir'),()=>{selection=[];first=[];render();});
+    const setsReady=first.filter(g=>meldRank(g)).length;
+    const valid=(setsReady<sets && meldRank(selection))||(first.length-setsReady<runs && straight(selection));
+    if(first.length+1===count){
+      button(actions,tr('Lay down all groups','Bajar todos los grupos'),()=>step('open',[...first,selection]),true,!valid);
     }else{
-      button(actions,tr('Set first group','Preparar primer grupo'),()=>{first=selection;selection=[];render();},false,!(meldRank(selection)||(second&&straight(selection))));
-      const plan=suggested(h,second);
-      if(plan)button(actions,tr('Use suggested groups','Usar grupos sugeridos'),()=>{first=plan[0];selection=plan[1];render();});
+      button(actions,tr('Set group ','Preparar grupo ')+(first.length+1)+' / '+count,()=>{first.push(selection);selection=[];render();},false,!valid);
+    }
+    if(first.length)button(actions,tr('Reset selection','Volver a elegir'),()=>{selection=[];first=[];render();});
+    else{
+      const plan=suggested(h,index);
+      if(plan)button(actions,tr('Use suggested groups','Usar grupos sugeridos'),()=>{first=plan.slice(0,-1);selection=plan.at(-1);render();});
     }
   }else if(selection.length===1){
     game.melds.forEach((m,i)=>{if(fits(selection[0],m))button(actions,tr('Add to ','Añadir a ')+'#'+(i+1)+' · '+name(m.owner)+' · '+m.rank,()=>step('add',[selection[0],i]));});
@@ -300,7 +313,7 @@ function render(){
   clearTimeout(timer);
   document.documentElement.lang=lang;
   for(const l of ['en','es'])document.getElementById(l).setAttribute('aria-pressed',l===lang);
-  document.querySelector('#subtitle').textContent=game?.history?.length?tr('1 Straight + 1 Three of a kind','1 escalera y 1 trío'):tr('Solo table · Two three of a kind','Mesa individual · Dos tríos');
+  document.querySelector('#subtitle').textContent=contractTitle(game?.history?.length??0);
   document.querySelector('#storage').textContent=unavailable?tr('This browser could not save your hand.','Este navegador no pudo guardar tu mano.'):'';
   if(!game){setup();return;}
   if(['done','blocked'].includes(game.phase)){root.style.minHeight='';root.replaceChildren();results();return;}
@@ -318,7 +331,7 @@ function render(){
     portrait.style.backgroundPositionX=((p-1)*50)+'%';
     const label=el('div',name(p));
     label.append(el('small',s.hands[p].length+tr(' cards',' cartas')));
-    if(s.history?.length)label.append(el('small',tr('Score · ','Puntos · ')+s.history[0][p]));
+    if(s.history?.length)label.append(el('small',tr('Score · ','Puntos · ')+matchScore(s.history,p)));
     seat.append(portrait,label);
     const column=el('div','','seat-column');
     column.append(seat);
@@ -342,7 +355,7 @@ function render(){
   if(s.last?.type==='discard')table.append(el('p',name(s.last.player)+' · '+tr('discarded ','descartó ')+textCard(s.last.card),'note'));
   const box=panel(tr('Your hand','Tu mano')+' · '+s.hands[0].length,'panel',view);
   box.dataset.recipient=0;
-  if(s.history?.length)box.append(el('small',tr('Your match score · ','Tus puntos · ')+s.history[0][0]));
+  if(s.history?.length)box.append(el('small',tr('Your match score · ','Tus puntos · ')+matchScore(s.history,0)));
   appendMelds(box,0);
   let watchSeats;
   if(s.melds.length){
@@ -369,7 +382,7 @@ function render(){
     }
     handCards(box);
   }
-  const details=el('details'),summary=el('summary',tr('Table rules','Reglas de la mesa'));details.append(summary,el('p',tr('Two decks, 11 cards each. Clockwise from the active player, the first person to accept a passed discard gets it. After laying down, draw only from the stock. Add matching cards to any group on your turn. Empty your hand to win. If the stock runs out, older discards are shuffled back in.','Dos barajas, 11 cartas por persona. En sentido horario, quien acepte primero un descarte rechazado se lo lleva. Tras bajar tus dos grupos, roba solo del mazo. Añade cartas a cualquier trío en tu turno. Gana quien se quede sin cartas. Si se agota el mazo, se barajan los descartes anteriores.')),el('p',tr('Out-of-turn discard · ','Descarte fuera de turno · ')+({penalty:tr('one penalty card','una carta de penalización'),free:tr('no penalty','sin penalización'),off:tr('disabled','desactivado')})[s.policy]));
+  const details=el('details'),summary=el('summary',tr('Table rules','Reglas de la mesa'));details.append(summary,el('p',tr('Two decks, 11 cards each. Clockwise from the active player, the first person to accept a passed discard gets it. After laying down, draw only from the stock. Add matching cards to any group on your turn. Empty your hand to win. If the stock runs out, older discards are shuffled back in.','Dos barajas, 11 cartas por persona. En sentido horario, quien acepte primero un descarte rechazado se lo lleva. Tras bajar tus grupos, roba solo del mazo. Añade cartas a cualquier grupo en tu turno. Gana quien se quede sin cartas. Si se agota el mazo, se barajan los descartes anteriores.')),el('p',tr('Out-of-turn discard · ','Descarte fuera de turno · ')+({penalty:tr('one penalty card','una carta de penalización'),free:tr('no penalty','sin penalización'),off:tr('disabled','desactivado')})[s.policy]));
   details.append(el('p',tr('Red aces are wild. A trio needs two natural cards. A straight needs at least three natural cards, all of one suit, in a sequence of four or more. A black ace can be low or high. Play the matching card on a red ace to move the ace to an open end of the same straight. A full 13-card straight is closed.','Los ases rojos son comodines. Un trío requiere dos cartas naturales. Una escalera requiere al menos tres cartas naturales del mismo palo en una secuencia de cuatro o más. Un as negro puede ser bajo o alto. Si juegas la carta que representa un as rojo, el as pasa a un extremo libre de la misma escalera. Una escalera de 13 cartas queda cerrada.')));
   button(details,tr('Replace this hand…','Cambiar esta mano…'),()=>setup(s.policy,s.history??[]));box.append(details);
   details.open=rulesOpen;
