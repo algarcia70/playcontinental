@@ -174,8 +174,8 @@ function offerAfter(s,seat) {
   }
   drawForTurn(s);
 }
-function finish(s,p,double=false){
-  if(!s.hands[p].length){s.phase='done';s.winner=p;s.double=double;}
+function finish(s,p){
+  if(!s.hands[p].length){s.phase='done';s.winner=p;s.double=s.firstOpenerThisTurn===p;}
 }
 export function act(s,action,arg) {
   const p=s.turn,h=s.hands[p];
@@ -208,9 +208,9 @@ export function act(s,action,arg) {
     if(groups.some(g=>!g)||groups.filter(g=>g.kind==='run').length!==runs)return false;
     const cards=arg.flat();
     if(new Set(cards).size!==cards.length||!cards.every(c=>h.includes(c)))return false;
-    const first=!s.melds.length;
+    if(!s.melds.length)s.firstOpenerThisTurn=p;
     groups.forEach(g=>s.melds.push({...g,owner:p}));
-    cards.forEach(c=>remove(h,c));finish(s,p,first);return true;
+    cards.forEach(c=>remove(h,c));finish(s,p);return true;
   }
   if(action==='add'){
     const [c,i]=arg,m=s.melds[i];
@@ -228,6 +228,7 @@ export function act(s,action,arg) {
   }
   if(action==='discard' && h.includes(arg)){
     s.completedTurns=(s.completedTurns??0)+1;remove(h,arg);s.pile.push(arg);s.last={type:'discard',player:p,card:arg};finish(s,p);
+    delete s.firstOpenerThisTurn;
     if(s.phase!=='done'){
       s.turn=(p+1)%4;s.phase='draw';
       // Once everyone has opened, drawing and discarding cannot shrink a

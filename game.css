@@ -13,7 +13,7 @@
 .cards.received,.cards.arranged{margin:0;padding:.45rem;min-height:4.8rem;border:1px solid #b5cbbb;border-radius:.5rem;align-content:center}
 .cards.received{background:#f0f6ef;border-style:dashed}
 .cards.arranged{background:#fcfbf6}
-.cards.arranged.drop-zone{border-color:#aa7013}
+.cards.drop-zone{border-color:#aa7013}
 .cards .drop-left{box-shadow:-5px 0 0 #bd801e}
 .cards .drop-right{box-shadow:5px 0 0 #bd801e}
 

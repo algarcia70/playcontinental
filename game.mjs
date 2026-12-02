@@ -1,4 +1,4 @@
-import {deal,act,choose,rank,suit,points,red,wild,sum,opened,fits,suggested,meldRank,straight,roundScores,nextHand,contracts} from './game-engine.mjs?v=7';
+import {deal,act,choose,rank,suit,points,red,wild,sum,opened,fits,suggested,meldRank,straight,roundScores,nextHand,contracts} from './game-engine.mjs?v=8';
 const key='continental-solo-two-trios-v1';
 const root=document.querySelector('#game');
 let lang='en', game=null, selection=[], first=[], timer, stealTimer, unavailable=false;
@@ -101,7 +101,7 @@ function results(){
   const done=game.phase==='done';
   const box=panel(done?name(game.winner)+' · '+(game.double?tr('Double Win','Victoria doble'):tr('Win','Victoria')):tr('No more plays possible','No quedan jugadas posibles'));
   if(done){
-    box.append(el('p',game.double?tr('The first player to lay down went out immediately. Remaining points count twice.','La primera persona en bajar cerró de inmediato. Los puntos restantes cuentan doble.'):tr('Points come from the cards left in each hand.','Se suman los puntos de las cartas restantes.')));
+    box.append(el('p',game.double?tr('The first player to lay down went out on that same turn. Remaining points count twice.','La primera persona en bajar cerró en ese mismo turno. Los puntos restantes cuentan doble.'):tr('Points come from the cards left in each hand.','Se suman los puntos de las cartas restantes.')));
     const table=el('table'),header=table.createTHead().insertRow();
     [tr('Player','Jugador'),tr('Remaining cards','Cartas restantes'),tr('Score','Puntos')].forEach(t=>header.append(el('th',t)));
     const body=table.createTBody();
@@ -149,13 +149,14 @@ function handCards(box,selectable=false){
   }
   const tray=row(tr('Recently received','Recién recibidas'),'received');
   const cards=row(tr('Arranged hand','Mano ordenada'),'arranged');
-  box.append(el('small',tr('Drag a card to the gold line to place it.','Arrastra una carta hasta la línea dorada para colocarla.'),'note'));
+  box.append(el('small',tr('Drag cards between either row or to the gold line to reorder them.','Arrastra las cartas entre las dos filas o hasta la línea dorada para ordenarlas.'),'note'));
   const visible=hand.filter(c=>!first.flat().includes(c));
-  function place(c,before){
+  function place(c,before,toRecent){
     if(before===c)return;
     hand.splice(hand.indexOf(c),1);
     hand.splice(before==null?hand.length:hand.indexOf(before),0,c);
     game.recent=game.recent.filter(id=>id!==c);
+    if(toRecent)game.recent.push(c);
     save();
   }
   for(const c of visible){
@@ -163,13 +164,14 @@ function handCards(box,selectable=false){
     const recent=game.recent.includes(c);
     (recent?tray:cards).append(n);n.tabIndex=0;n.dataset.card=c;
     n.onkeydown=e=>{
-      if(!e.altKey||!['ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
+      if(!e.altKey||!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key))return;
       e.preventDefault();
-      const normal=visible.filter(id=>!game.recent.includes(id));
-      const i=normal.indexOf(c);
-      if(recent)place(c,e.key==='ArrowRight'?null:normal[0]);
-      else if(e.key==='ArrowLeft'&&i>0)place(c,normal[i-1]);
-      else if(e.key==='ArrowRight'&&i<normal.length-1)place(c,normal[i+2]);
+      const rowCards=visible.filter(id=>game.recent.includes(id)===recent);
+      const i=rowCards.indexOf(c);
+      if(e.key==='ArrowUp'&&!recent)place(c,null,true);
+      if(e.key==='ArrowDown'&&recent)place(c,visible.find(id=>!game.recent.includes(id)),false);
+      if(e.key==='ArrowLeft'&&i>0)place(c,rowCards[i-1],recent);
+      if(e.key==='ArrowRight'&&i<rowCards.length-1)place(c,rowCards[i+2],recent);
       render();root.querySelector('[data-card="'+c+'"]')?.focus({preventScroll:true});
     };
     n.onpointerdown=e=>{
@@ -179,19 +181,25 @@ function handCards(box,selectable=false){
       const touch=e.pointerType!=='mouse';
       const dragThreshold=touch?14:9;
       const stickiness=touch?12:8;
-      let ghost=null,target=null,before=null,valid=false;
+      let ghost=null,target=null,before=null,zone=null;
       let previousLine=null,slot=0;
       let frame=0,x=startX,y=startY;
       n.setPointerCapture(id);
       function locate(){
         target?.classList.remove('drop-left','drop-right');
-        const r=cards.getBoundingClientRect();
-        const margin=valid?36:18;
-        valid=x>=r.left-margin && x<=r.right+margin && y>=r.top-margin && y<=r.bottom+margin;
-        cards.classList.toggle('drop-zone',valid);
+        const margin=zone?36:18;
+        let nearest=null,distance=Infinity;
+        for(const row of [tray,cards]){
+          const r=row.getBoundingClientRect();
+          const dy=Math.max(r.top-y,0,y-r.bottom);
+          if(x>=r.left-margin && x<=r.right+margin && dy<=margin && dy<distance){nearest=row;distance=dy;}
+        }
+        if(nearest!==zone)previousLine=null;
+        zone=nearest;
+        for(const row of [tray,cards])row.classList.toggle('drop-zone',row===zone);
         before=null;target=null;
-        if(!valid){previousLine=null;return;}
-        const others=[...cards.children].filter(node=>node!==n);
+        if(!zone)return;
+        const others=[...zone.children].filter(node=>node!==n);
         if(!others.length)return;
         // Pick a visual row first so drops near a wrapped line stay on that line.
         const rows=[];
@@ -245,7 +253,7 @@ function handCards(box,selectable=false){
         if(ev.type==='pointerup')hover(ev);
         if(ghost){
           cancelAnimationFrame(frame);
-          if(ev.type==='pointerup' && valid)place(c,before);
+          if(ev.type==='pointerup' && zone)place(c,before,zone===tray);
           ghost.remove();render();
         }else if((game.phase==='claim'?game.claimant:game.turn)!==0)scheduleBot();
       }
