@@ -12,16 +12,24 @@
   const enabled = () => !restricted && read(preference) === 'yes';
   const device = /iPad|Tablet/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
     ? 'Tablet' : /Mobi|Android/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop';
+  let recentEvents = [];
   function send(event, details, id) {
+    const now = Date.now();
+    recentEvents = recentEvents.filter(item => now-item.time < 60000);
+    const key = event==='player_feedback' ? event : JSON.stringify([event,details,id]);
+    if (recentEvents.length >= 20 || recentEvents.some(item => item.key === key && now-item.time < 3000)) {
+      return Promise.resolve({ok:false});
+    }
+    recentEvents.push({key,time:now});
     const properties = {
       $process_person_profile: false, $device_type: device, language: language(), mode: page,
       $host: location.hostname, $pathname: location.pathname,
       $current_url: location.origin + location.pathname, ...details
     };
-    return fetch('https://us.i.posthog.com/i/v0/e/', {
+    return fetch('https://continental-events.ryan-phone-private-gateway.workers.dev/events', {
       method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
       headers: {'Content-Type':'text/plain;charset=UTF-8'},
-      body: JSON.stringify({api_key:'phc_ojnjtZdMbLoeDfNErJRtyaxYK5ecP5Qg8xUmKCd5SYUD', distinct_id:id,event,properties})
+      body: JSON.stringify({distinct_id:id,event,properties})
     });
   }
   window.trackContinental = (event, details = {}) => {
@@ -79,7 +87,7 @@
         message.remove();category.remove();submit.remove();
         info.textContent=tr('Thank you for your feedback!','¡Gracias por tu comentario!');
       } catch {
-        info.textContent=tr('Could not send. Please try again.','No se pudo enviar. Inténtalo de nuevo.');
+        info.textContent=tr('Could not send. Please try again in a minute.','No se pudo enviar. Inténtalo en un minuto.');
         submit.disabled=false;
       }
     });
