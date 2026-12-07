@@ -145,6 +145,18 @@ function extendRun(card,m){
   const end=m.start+cards.length;
   if(end<=14 && (wild(card)||rank(card)===ranks[(end-1)%13]))return {start:m.start,cards:[...cards,card]};
   if(m.start>1 && (wild(card)||rank(card)===ranks[m.start-2]))return {start:m.start-1,cards:[card,...cards]};
+  // Move only consecutive wilds from the opposite end, stopping at a natural.
+  for(let shift=1;shift+1<m.start && wild(cards.at(-shift));shift++){
+    const start=m.start-shift-1;
+    if(rank(card)===ranks[start-1]){
+      return {start,cards:[card,...cards.slice(-shift),...cards.slice(0,-shift)]};
+    }
+  }
+  for(let shift=1;end+shift<=14 && wild(cards[shift-1]);shift++){
+    if(rank(card)===ranks[(end+shift-1)%13]){
+      return {start:m.start+shift,cards:[...cards.slice(shift),...cards.slice(0,shift),card]};
+    }
+  }
   return null;
 }
 export const fits=(card,m)=>m.kind==='run'?!!extendRun(card,m):wild(card)||rank(card)===m.rank;
