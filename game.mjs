@@ -26,6 +26,15 @@ function step(action,arg){
   const player=game.turn, claimant=game.claimant, face=game.pile.at(-1);
   const wasDrawing=game.phase==='draw'||game.phase==='claim';
   if(!act(game,action,arg))return;
+  if(game.phase==='done'){
+    const handNumber=(game.history?.length??0)+1;
+    window.trackContinental?.('hand_completed',{hand:handNumber,winner:player===0?'human':'computer',double_win:game.double,turns:game.completedTurns??0});
+    if(handNumber===contracts.length){
+      const scores=[...game.history,roundScores(game)];
+      const totals=game.hands.map((_,p)=>matchScore(scores,p));
+      window.trackContinental?.('match_completed',{human_won:totals[0]===Math.min(...totals)});
+    }
+  }
   const hand=game.hands[0];
   game.recent=[...hand.filter(c=>!previous.has(c)),...game.recent.filter(c=>hand.includes(c))];
   selection=[];first=[];save();render();
@@ -94,7 +103,9 @@ function setup(policy='penalty',history=[]){
     const o=el('option',tr(en,es));o.value=v;select.append(o);
   }
   select.value=policy;label.append(select);box.append(label);
-  button(box,tr('Deal 11 cards each','Repartir 11 cartas por persona'),()=>{game=deal(select.value,history);selection=[];first=[];save();render();},true);
+  button(box,tr('Deal 11 cards each','Repartir 11 cartas por persona'),()=>{game=deal(select.value,history);
+    if(!history.length)window.trackContinental?.('match_started',{policy:game.policy});
+    selection=[];first=[];save();render();},true);
   if(game)button(box,tr('Return to hand','Volver a la mano'),render);
 }
 function results(){

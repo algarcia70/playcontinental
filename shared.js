@@ -236,6 +236,7 @@
     try {
       const data = await request(code ? "/join" : "/create", { name, code, key, capacity: Number(byId("shared-size").value) });
       session = { code: data.code, key };
+      window.trackContinental?.(code?'room_joined':'room_created');
       try { localStorage.setItem(sessionKey, JSON.stringify(session)); } catch {}
       const url = new URL(location.href);
       url.searchParams.delete("join");

@@ -361,6 +361,7 @@ byId("start").onsubmit = event => {
     return;
   }
   if (persist({ names, rounds: [] })) {
+    window.trackContinental?.('match_started',{players:names.length});
     status("");
     render();
     byId("hand").focus();
@@ -395,6 +396,10 @@ byId("scores").onsubmit = event => {
   const rounds = match.rounds.slice();
   rounds[editing ?? rounds.length] = { points, winner, doublette: doubleWin };
   if (persist({ ...match, rounds })) {
+    if(editing===null){
+      window.trackContinental?.('hand_completed',{hand:rounds.length,double_win:doubleWin});
+      if(rounds.length===8)window.trackContinental?.('match_completed',{players:match.names.length});
+    }
     editing = null;
     status(tr("Hand saved.", "Mano guardada."));
     render();
@@ -405,6 +410,7 @@ byId("cancel").onclick = () => { editing = null; status(""); render(); };
 function restartSolo(samePlayers) {
   if (!confirm(tr("Start a new match? Download this scorecard first if you want to keep it.", "¿Iniciar una partida nueva? Descarga el marcador primero si quieres conservarlo."))) return;
   if (persist(samePlayers ? { ...match, order: nextMatchOrder(match), rounds: [] } : null)) {
+    if(samePlayers)window.trackContinental?.('match_started',{players:match.names.length});
     byId("names").value = "";
     editing = null;
     status("");
