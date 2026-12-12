@@ -7,6 +7,7 @@ try {
   const saved=JSON.parse(localStorage.getItem(key));
   if(saved?.version===1 && Array.isArray(saved.hands)&&saved.hands.length===4){
     game=saved;
+    game.matchId ??= crypto.randomUUID();
     game.recent ??= [];
     if(!game.ordered){game.hands[0].sort((a,b)=>a%13-b%13||a-b);game.ordered=true;}
     if(game.phase==='claim' && opened(game,game.claimant))act(game,'pass');
@@ -29,9 +30,10 @@ function step(action,arg){
   if(game.phase==='done'){
     const handNumber=(game.history?.length??0)+1;
     window.trackContinental?.('hand_completed',{hand:handNumber,winner:player===0?'human':'computer',double_win:game.double,turns:game.completedTurns??0});
+    const totals=game.hands.map((_,p)=>matchScore([...game.history,roundScores(game)],p));
+    game.result={player_id:game.owner,match_id:game.matchId,hand_number:handNumber,points:roundScores(game)[0],hand_won:game.winner===0,match_won:handNumber===contracts.length && totals[0]===Math.min(...totals)};
     if(handNumber===contracts.length){
-      const scores=[...game.history,roundScores(game)];
-      const totals=game.hands.map((_,p)=>matchScore(scores,p));
+      
       window.trackContinental?.('match_completed',{human_won:totals[0]===Math.min(...totals)});
     }
   }
@@ -103,14 +105,22 @@ function setup(policy='penalty',history=[]){
     const o=el('option',tr(en,es));o.value=v;select.append(o);
   }
   select.value=policy;label.append(select);box.append(label);
-  button(box,tr('Deal 11 cards each','Repartir 11 cartas por persona'),()=>{game=deal(select.value,history);
+  button(box,tr('Deal 11 cards each','Repartir 11 cartas por persona'),()=>{const previous=game;game=deal(select.value,history);
+    game.matchId=history.length?previous.matchId:crypto.randomUUID();
+    game.owner=window.continentalPlayerId?.()||null;
     if(!history.length)window.trackContinental?.('match_started',{policy:game.policy});
     selection=[];first=[];save();render();},true);
-  if(game)button(box,tr('Return to hand','Volver a la mano'),render);
+  if(game && !game.ended)button(box,tr('Return to hand','Volver a la mano'),render);
+}
+function endControl(parent){
+  button(parent,tr('End match','Terminar partida'),()=>{
+    if(!window.confirm(tr('End this match? Completed hands keep their scores.','¿Terminar la partida? Se conservan los puntos de las manos completadas.')))return;
+    game.ended=true;selection=[];first=[];save();render();
+  });
 }
 function results(){
   const done=game.phase==='done';
-  const box=panel(done?name(game.winner)+' · '+(game.double?tr('Double Win','Victoria doble'):tr('Win','Victoria')):tr('No more plays possible','No quedan jugadas posibles'));
+  const box=panel(game.ended?tr('Match ended','Partida terminada'):done?name(game.winner)+' · '+(game.double?tr('Double Win','Victoria doble'):tr('Win','Victoria')):tr('No more plays possible','No quedan jugadas posibles'));
   if(done){
     box.append(el('p',game.double?tr('The first player to lay down went out on that same turn. Remaining points count twice.','La primera persona en bajar cerró en ese mismo turno. Los puntos restantes cuentan doble.'):tr('Points come from the cards left in each hand.','Se suman los puntos de las cartas restantes.')));
     const table=el('table'),header=table.createTHead().insertRow();
@@ -142,12 +152,13 @@ function results(){
     }
   }
   const controls=el('div','','controls');root.lastElementChild.append(controls);
-  if(!done||rounds.length<contracts.length){
+  if(!game.ended && (!done||rounds.length<contracts.length)){
     button(controls,done?tr('Deal next hand · ','Siguiente mano · ')+contractTitle(rounds.length):tr('Redeal this hand','Volver a repartir'),()=>{
-      game=nextHand(game);selection=[];first=[];save();render();
+      const matchId=game.matchId;game=nextHand(game);game.matchId=matchId;game.owner=window.continentalPlayerId?.()||null;selection=[];first=[];save();render();
     },true);
   }
-  if(done && rounds.length===contracts.length)button(controls,tr('Start a new match','Empezar otra partida'),()=>setup(game.policy),true);
+  if(!game.ended && rounds.length<contracts.length)endControl(controls);
+  if(game.ended || (done && rounds.length===contracts.length))button(controls,tr('Start a new match','Empezar otra partida'),()=>setup(game.policy),true);
 }
 function handCards(box,selectable=false){
   const hand=game.hands[0];
@@ -335,7 +346,8 @@ function render(){
   document.querySelector('#subtitle').textContent=contractTitle(game?.history?.length??0);
   document.querySelector('#storage').textContent=unavailable?tr('This browser could not save your hand.','Este navegador no pudo guardar tu mano.'):'';
   if(!game){setup();return;}
-  if(['done','blocked'].includes(game.phase)){root.style.minHeight='';root.replaceChildren();results();return;}
+  if(game.result?.player_id)window.continentalRecordHand?.(game.result);
+  if(game.ended || ['done','blocked'].includes(game.phase)){root.style.minHeight='';root.replaceChildren();results();return;}
   const viewportY=window.scrollY;
   const rulesOpen=root.querySelector('details')?.open??false;
   const view=document.createDocumentFragment();
@@ -359,10 +371,11 @@ function render(){
   }
   table.append(seats);showSteals(table);
   const piles=el('div','','piles');
+  const pileButtons={};
   for(const type of ['discard','stock']){
     const isStock=type==='stock';
     const count=isStock?s.stock.length:s.pile.length;
-    const stack=el('div','','pile');
+    const stack=el('button','','pile pile-control');stack.type='button';stack.disabled=true;pileButtons[type]=stack;
     const top=count?(isStock?cardBack():card(s.pile.at(-1))):el('span','—','card empty-pile');
     top.dataset.pile=type;
     top.setAttribute('aria-hidden',isStock?'true':'false');
@@ -391,12 +404,13 @@ function render(){
     const prompt=el('p',message,'turn');prompt.setAttribute('role','status');box.append(prompt);
     if(actor===0){
       const actions=el('div','','controls');box.append(actions);
+      const linkPile=(type,control)=>{const pile=pileButtons[type];pile.disabled=control.disabled;pile.setAttribute('aria-label',control.textContent);pile.onclick=()=>control.click()};
       if(s.phase==='claim'){
-        button(actions,s.policy==='penalty'?tr('Take discard + penalty card','Tomar descarte + penalización'):tr('Take discard','Tomar descarte'),()=>step('claim'),true,s.stock.length+s.pile.length-1<(s.policy==='penalty'?2:1));
+        linkPile('discard',button(actions,s.policy==='penalty'?tr('Take discard + penalty card','Tomar descarte + penalización'):tr('Take discard','Tomar descarte'),()=>step('claim'),true,s.stock.length+s.pile.length-1<(s.policy==='penalty'?2:1)));
         button(actions,tr('Pass','Pasar'),()=>step('pass'));
       }else{
-        button(actions,tr('Draw from stock','Robar del mazo'),()=>step('stock'),true);
-        if(!opened(s,0))button(actions,tr('Take discard','Tomar descarte'),()=>step('discardPile'),false,!s.pile.length);
+        linkPile('stock',button(actions,tr('Draw from stock','Robar del mazo'),()=>step('stock'),true));
+        if(!opened(s,0))linkPile('discard',button(actions,tr('Take discard','Tomar descarte'),()=>step('discardPile'),false,!s.pile.length));
       }
     }
     handCards(box);
@@ -405,6 +419,7 @@ function render(){
   details.append(el('p',tr('Red aces are wild. A trio needs two natural cards. A straight needs at least three natural cards, all of one suit, in a sequence of four or more. A black ace can be low or high. Play the matching card on a red ace to move the ace to an open end of the same straight. Wilds at either end can move to the other end to fill a gap. A full 13-card straight is closed.','Los ases rojos son comodines. Un trío requiere dos cartas naturales. Una escalera requiere al menos tres cartas naturales del mismo palo en una secuencia de cuatro o más. Un as negro puede ser bajo o alto. Si juegas la carta que representa un as rojo, el as pasa a un extremo libre de la misma escalera. Los comodines de un extremo pueden pasar al otro para completar la secuencia. Una escalera de 13 cartas queda cerrada.')));
   button(details,tr('Replace this hand…','Cambiar esta mano…'),()=>setup(s.policy,s.history??[]));box.append(details);
   details.open=rulesOpen;
+  endControl(box);
   // Keep enough document below the current viewport, even when turn controls shrink.
   const spareBelow=document.documentElement.scrollHeight-document.documentElement.clientHeight-viewportY;
   root.style.minHeight=viewportY>0?Math.ceil(Math.max(0,root.getBoundingClientRect().height-Math.max(0,spareBelow)))+'px':'';

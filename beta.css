@@ -1,0 +1,9 @@
+main>.beta-banner{font:600 .9rem/1.4 system-ui;text-align:center;background:#154b39;color:#fff7d9;border-radius:.6rem;padding:.55rem .8rem;margin:0 0 .6rem}
+html:lang(en) .beta-banner [lang=es],html:lang(es) .beta-banner [lang=en],[data-page=watch] .beta-banner{display:none}
+button.pile-control,button.pile-control:disabled{background:transparent;border:0;color:inherit;padding:.35rem;opacity:1}
+button.pile-control:enabled:hover,button.pile-control:focus-visible{outline:2px solid #e8c573;outline-offset:3px}
+button.pile-control:disabled{cursor:default}
+#player-account{max-height:88vh;overflow:auto}
+#player-account table{width:100%;border-collapse:collapse;font:14px/1.35 system-ui;color:#173e30}
+#player-account th,#player-account td{padding:.38rem .25rem;border-bottom:1px solid #d8ded7;text-align:center;color:inherit;background:transparent}
+#player-account th:first-child{text-align:left}

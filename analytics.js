@@ -116,7 +116,7 @@
     }
     button(tools,tr('Feedback','Comentarios'),feedback);
   }
-  document.querySelector('main nav').after(tools);
+  document.querySelector('main').append(tools);
   document.body.append(dialog);
   new MutationObserver(records=>{if(records.some(r=>r.oldValue!==document.documentElement.lang))draw();}).observe(document.documentElement,{attributes:true,attributeOldValue:true,attributeFilter:['lang']});
   draw();view();
